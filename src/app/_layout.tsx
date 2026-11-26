@@ -5,7 +5,8 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { View, ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AuthProvider, useAuth } from '../auth/AuthProvider';
 import { colors } from '../theme/colors';
 
 export default function RootLayout() {
@@ -15,14 +16,58 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
-  // Tunggu font siap, supaya teks tidak "berkedip" berganti font.
-  if (!loaded) {
+  return (
+    <AuthProvider>
+      <RootNavigator fontsLoaded={loaded} />
+    </AuthProvider>
+  );
+}
+
+function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const { status, loadError, refresh } = useAuth();
+
+  if (!fontsLoaded || (status === 'memuat' && loadError)) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator color={colors.primary} />
+        {loadError ? (
+          <>
+            <Text
+              style={{
+                color: colors.danger,
+                fontFamily: 'PlusJakartaSans_400Regular',
+                marginTop: 16,
+                textAlign: 'center',
+              }}
+            >
+              {loadError}
+            </Text>
+            <Pressable onPress={() => refresh().catch(() => undefined)}>
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  marginTop: 12,
+                }}
+              >
+                Coba lagi
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
       </View>
     );
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={status === 'tamu' || status === 'perlu_consent'}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'masuk'}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+    </Stack>
+  );
 }
