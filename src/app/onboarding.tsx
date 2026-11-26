@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
+import { ProgressBar } from '../components/ProgressBar';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { completeOnboarding } from '../storage/onboarding';
 import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
 
 const pages = [
   {
@@ -50,74 +53,49 @@ export default function OnboardingScreen() {
 
   return (
     <ScreenContainer centered>
-      <View style={{ marginBottom: 40 }}>
-        <Text
-          style={{
-            color: colors.primary,
-            fontFamily: 'PlusJakartaSans_700Bold',
-            fontSize: 14,
-            marginBottom: 12,
-          }}
+      <View style={{ marginBottom: spacing.xxxl }}>
+        <AppText
+          variant="bodyStrong"
+          style={{ color: colors.primary, marginBottom: spacing.xs }}
         >
           SINAU
-        </Text>
-        <Text
-          style={{
-            color: colors.text,
-            fontFamily: 'PlusJakartaSans_700Bold',
-            fontSize: 28,
-            lineHeight: 38,
-            marginBottom: 12,
-          }}
-        >
+        </AppText>
+        <AppText variant="title" style={{ marginBottom: spacing.xs }}>
           {pages[page].title}
-        </Text>
-        <Text
-          style={{
-            color: colors.textMuted,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 15,
-            lineHeight: 25,
-          }}
-        >
+        </AppText>
+        <AppText variant="body">
           {pages[page].description}
-        </Text>
-        <Text
+        </AppText>
+        <ProgressBar
+          label={`Kemajuan pengenalan ${page + 1} dari ${pages.length}`}
+          progress={((page + 1) / pages.length) * 100}
+        />
+        <AppText
           accessibilityLabel={`Layar ${page + 1} dari ${pages.length}`}
-          style={{
-            color: colors.textMuted,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
-            marginTop: 24,
-          }}
+          variant="caption"
+          style={{ marginTop: spacing.md }}
         >
           {page + 1} dari {pages.length}
-        </Text>
+        </AppText>
       </View>
 
       {error ? (
-        <Text
+        <AppText
           accessibilityRole="alert"
           style={{
             color: colors.danger,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            lineHeight: 20,
-            marginBottom: 12,
+            marginBottom: spacing.sm,
           }}
         >
           {error}
-        </Text>
+        </AppText>
       ) : null}
       <Button
         title="Lanjut"
         loading={saving}
         onPress={continueOnboarding}
       />
-      <Button
-        title="Lewati"
-        disabled={saving}
-        variant="secondary"
-        onPress={finish}
-      />
+      <Button title="Lewati" disabled={saving} variant="secondary" onPress={finish} />
     </ScreenContainer>
   );
 }

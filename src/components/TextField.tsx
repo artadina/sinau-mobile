@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
   Pressable,
-  Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
 import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
+import { typography } from '../theme/typography';
+import { AppText } from './AppText';
 
 type TextFieldProps = Omit<TextInputProps, 'secureTextEntry'> & {
   label: string;
@@ -25,41 +27,40 @@ export function TextField({
   const [passwordVisible, setPasswordVisible] = useState(false);
 
   return (
-    <View style={{ marginBottom: 16 }}>
-      <Text
-        style={{
-          color: colors.text,
-          fontFamily: 'PlusJakartaSans_600SemiBold',
-          fontSize: 14,
-          marginBottom: 7,
-        }}
+    <View style={{ marginBottom: spacing.md }}>
+      <AppText
+        variant="bodyStrong"
+        style={{ marginBottom: spacing.xxs }}
       >
         {label}
-      </Text>
+      </AppText>
       <View
         style={{
           alignItems: 'center',
           borderColor: error ? colors.danger : colors.border,
-          borderRadius: 12,
+          borderRadius: spacing.inputRadius,
           borderWidth: 1,
           flexDirection: 'row',
-          minHeight: 52,
-          paddingLeft: 14,
-          paddingRight: secureTextEntry ? 8 : 14,
+          minHeight: spacing.tapMin,
+          paddingLeft: spacing.sm,
+          paddingRight: secureTextEntry ? spacing.xs : spacing.sm,
         }}
       >
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={colors.textMuted}
           {...inputProps}
+          allowFontScaling
+          maxFontSizeMultiplier={1.3}
           secureTextEntry={secureTextEntry && !passwordVisible}
           style={{
             color: colors.text,
             flex: 1,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 15,
-            minHeight: 50,
-            paddingVertical: 10,
+            fontFamily: typography.body.fontFamily,
+            fontSize: typography.body.fontSize,
+            lineHeight: typography.body.lineHeight,
+            minHeight: spacing.tapMin,
+            paddingVertical: spacing.xs,
           }}
         />
         {secureTextEntry ? (
@@ -68,31 +69,32 @@ export function TextField({
               passwordVisible ? 'Sembunyikan password' : 'Lihat password'
             }
             accessibilityRole="button"
+            accessibilityState={{ selected: passwordVisible }}
             onPress={() => setPasswordVisible((visible) => !visible)}
             style={{
               alignItems: 'center',
               justifyContent: 'center',
-              minHeight: 44,
-              minWidth: 44,
+              minHeight: spacing.tapMin,
+              minWidth: spacing.tapMin,
             }}
           >
             <View
               style={{
                 alignItems: 'center',
                 borderColor: colors.textMuted,
-                borderRadius: 12,
+                borderRadius: spacing.xs,
                 borderWidth: 1.5,
-                height: 14,
+                height: spacing.eyeHeight,
                 justifyContent: 'center',
-                width: 21,
+                width: spacing.eyeWidth,
               }}
             >
               <View
                 style={{
                   backgroundColor: colors.textMuted,
-                  borderRadius: 4,
-                  height: 6,
-                  width: 6,
+                  borderRadius: spacing.eyeDotSize,
+                  height: spacing.eyeDotSize,
+                  width: spacing.eyeDotSize,
                 }}
               />
               {passwordVisible ? (
@@ -102,7 +104,7 @@ export function TextField({
                     height: 1.5,
                     position: 'absolute',
                     transform: [{ rotate: '-35deg' }],
-                    width: 24,
+                    width: spacing.eyeWidth + spacing.xxs,
                   }}
                 />
               ) : null}
@@ -111,18 +113,16 @@ export function TextField({
         ) : null}
       </View>
       {error || hint ? (
-        <Text
+        <AppText
           accessibilityRole={error ? 'alert' : undefined}
+          variant="caption"
           style={{
             color: error ? colors.danger : colors.textMuted,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            fontSize: 12,
-            lineHeight: 18,
-            marginTop: 5,
+            marginTop: spacing.xxs,
           }}
         >
           {error ?? hint}
-        </Text>
+        </AppText>
       ) : null}
     </View>
   );

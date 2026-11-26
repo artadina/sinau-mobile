@@ -5,9 +5,12 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '../auth/AuthProvider';
+import { AppText } from '../components/AppText';
+import { Button } from '../components/Button';
 import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -28,31 +31,32 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   if (!fontsLoaded || (status === 'memuat' && loadError)) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <View
+        style={{
+          alignItems: 'center',
+          backgroundColor: colors.background,
+          flex: 1,
+          justifyContent: 'center',
+          padding: spacing.xl,
+        }}
+      >
         <ActivityIndicator color={colors.primary} />
         {loadError ? (
           <>
-            <Text
+            <AppText
               style={{
                 color: colors.danger,
-                fontFamily: 'PlusJakartaSans_400Regular',
-                marginTop: 16,
+                marginTop: spacing.md,
                 textAlign: 'center',
               }}
             >
               {loadError}
-            </Text>
-            <Pressable onPress={() => refresh().catch(() => undefined)}>
-              <Text
-                style={{
-                  color: colors.primary,
-                  fontFamily: 'PlusJakartaSans_600SemiBold',
-                  marginTop: 12,
-                }}
-              >
-                Coba lagi
-              </Text>
-            </Pressable>
+            </AppText>
+            <Button
+              title="Coba lagi"
+              variant="text"
+              onPress={() => refresh().catch(() => undefined)}
+            />
           </>
         ) : null}
       </View>
