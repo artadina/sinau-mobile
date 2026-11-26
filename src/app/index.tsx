@@ -1,12 +1,39 @@
 import { Redirect } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { Button } from '../components/Button';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../auth/AuthProvider';
+import { hasCompletedOnboarding } from '../storage/onboarding';
 import { colors } from '../theme/colors';
 
 export default function EntryScreen() {
   const { status } = useAuth();
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (status === 'memuat') {
+  useEffect(() => {
+    hasCompletedOnboarding()
+      .then(setOnboardingComplete)
+      .catch(() => {
+        setError('Pengaturan awal belum dapat dibuka. Silakan coba lagi.');
+      })
+      .finally(() => setChecking(false));
+  }, []);
+
+  const retryOnboardingCheck = () => {
+    setChecking(true);
+    setError(null);
+    hasCompletedOnboarding()
+      .then(setOnboardingComplete)
+      .catch(() => {
+        setError('Pengaturan awal belum dapat dibuka. Silakan coba lagi.');
+      })
+      .finally(() => setChecking(false));
+  };
+
+  if (checking || status === 'memuat') {
     return (
       <View
         style={{
@@ -21,7 +48,27 @@ export default function EntryScreen() {
     );
   }
 
-  // AB-02: resolve the entry route based on the verified session status.
+  if (error) {
+    return (
+      <ScreenContainer centered>
+        <Text
+          accessibilityRole="alert"
+          style={{
+            color: colors.text,
+            fontFamily: 'PlusJakartaSans_400Regular',
+            lineHeight: 24,
+            marginBottom: 20,
+            textAlign: 'center',
+          }}
+        >
+          {error}
+        </Text>
+        <Button title="Coba lagi" onPress={retryOnboardingCheck} />
+      </ScreenContainer>
+    );
+  }
+
+  if (!onboardingComplete) return <Redirect href="/onboarding" />;
   if (status === 'tamu') return <Redirect href="/login" />;
   if (status === 'perlu_consent') return <Redirect href="/consent" />;
   return <Redirect href="/home" />;

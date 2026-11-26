@@ -8,10 +8,13 @@ export default function AuthLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === 'tamu'}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="forgot-password" />
       </Stack.Protected>
       <Stack.Protected guard={status === 'perlu_consent'}>
         <Stack.Screen name="consent" />
       </Stack.Protected>
+      <Stack.Screen name="privacy" />
     </Stack>
   );
 }

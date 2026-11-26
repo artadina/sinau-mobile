@@ -31,6 +31,10 @@ type LoginResponse = {
   };
 };
 
+type ProfileResponse = {
+  data: AuthUser;
+};
+
 type MeResponse = {
   data: AuthUser;
 };
@@ -48,9 +52,23 @@ type AuthContextValue = {
   status: AuthStatus;
   loadError: string | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (input: {
+    name: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+    business_name?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   setConsentDone: () => Promise<void>;
+  updateProfile: (name: string, businessName: string) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    password: string,
+    passwordConfirmation: string
+  ) => Promise<string>;
+  deleteAccount: (password: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -100,7 +118,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     // FR-L03, AB-02: periksa sesi sebelum rute login atau beranda ditampilkan.
-    refresh().catch(() => undefined);
+    void Promise.resolve()
+      .then(refresh)
+      .catch(() => undefined);
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -116,6 +136,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
       response.data.consent_required ? 'perlu_consent' : 'masuk'
     );
   }, []);
+
+  const register = useCallback(
+    async (input: {
+      name: string;
+      email: string;
+      password: string;
+      password_confirmation: string;
+      business_name?: string;
+    }) => {
+      const response = await api<LoginResponse>('/api/register', {
+        method: 'POST',
+        auth: false,
+        body: input,
+      });
+      await saveToken(response.data.token);
+      setUser(response.data.user);
+      setLoadError(null);
+      setStatus(
+        response.data.consent_required ? 'perlu_consent' : 'masuk'
+      );
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -149,17 +192,80 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setStatus(response.data.consent_required ? 'perlu_consent' : 'masuk');
   }, []);
 
+  const updateProfile = useCallback(
+    async (name: string, businessName: string) => {
+      const response = await api<ProfileResponse>('/api/profile', {
+        method: 'PUT',
+        body: {
+          name,
+          business_name: businessName || undefined,
+        },
+      });
+      setUser(response.data);
+    },
+    []
+  );
+
+  const changePassword = useCallback(
+    async (
+      currentPassword: string,
+      password: string,
+      passwordConfirmation: string
+    ) => {
+      const response = await api<{ message: string }>('/api/profile/password', {
+        method: 'PUT',
+        body: {
+          current_password: currentPassword,
+          password,
+          password_confirmation: passwordConfirmation,
+        },
+      });
+      return response.message;
+    },
+    []
+  );
+
+  const deleteAccount = useCallback(async (password: string) => {
+    await api<{ message: string }>('/api/account', {
+      method: 'DELETE',
+      body: { password },
+    });
+    try {
+      await clearToken();
+    } finally {
+      setUser(null);
+      setLoadError(null);
+      setStatus('tamu');
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
       status,
       loadError,
       login,
+      register,
       logout,
       refresh,
       setConsentDone,
+      updateProfile,
+      changePassword,
+      deleteAccount,
     }),
-    [user, status, loadError, login, logout, refresh, setConsentDone]
+    [
+      user,
+      status,
+      loadError,
+      login,
+      register,
+      logout,
+      refresh,
+      setConsentDone,
+      updateProfile,
+      changePassword,
+      deleteAccount,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

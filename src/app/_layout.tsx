@@ -62,6 +62,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding" />
       <Stack.Protected guard={status === 'tamu' || status === 'perlu_consent'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>

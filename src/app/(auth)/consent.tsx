@@ -1,12 +1,10 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { Button } from '../../components/Button';
+import { ScreenContainer } from '../../components/ScreenContainer';
 import { colors } from '../../theme/colors';
 
 export default function ConsentScreen() {
@@ -14,39 +12,38 @@ export default function ConsentScreen() {
   const [checked, setChecked] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
 
   const continueToApp = async () => {
     // FR-L02, AC-04: persetujuan hanya dikirim setelah dicentang.
     if (!checked || processing) return;
     setProcessing(true);
     setError(null);
+    setFieldError(null);
     try {
       await setConsentDone();
     } catch (consentError) {
-      setError(
-        consentError instanceof Error
-          ? consentError.message
-          : 'Persetujuan belum berhasil disimpan. Silakan coba lagi.'
-      );
+      if (consentError instanceof ApiError && consentError.status === 422) {
+        setFieldError(consentError.fieldErrors?.consent_given?.[0] ?? null);
+      } else {
+        setError(
+          consentError instanceof Error
+            ? consentError.message
+            : 'Persetujuan belum berhasil disimpan. Silakan coba lagi.'
+        );
+      }
     } finally {
       setProcessing(false);
     }
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: 'center',
-        padding: 24,
-      }}
-      style={{ backgroundColor: colors.background }}
-    >
+    <ScreenContainer centered>
       <Text
         style={{
           color: colors.primary,
           fontFamily: 'PlusJakartaSans_700Bold',
-          fontSize: 24,
+          fontSize: 26,
           marginBottom: 16,
         }}
       >
@@ -56,13 +53,13 @@ export default function ConsentScreen() {
         style={{
           color: colors.text,
           fontFamily: 'PlusJakartaSans_400Regular',
-          lineHeight: 24,
-          marginBottom: 24,
+          lineHeight: 25,
+          marginBottom: 20,
         }}
       >
-        Sinau mencatat aktivitas belajar agar progres dan hasil belajar Anda
-        tersimpan. Nama dan isi diskusi yang Anda kirim ke forum dapat dilihat
-        pengguna lain. Skor belajar hanya dapat dilihat oleh Anda.
+        Sinau mencatat informasi akun dan aktivitas belajar agar perkembangan
+        Anda tersimpan. Nama dan isi diskusi di forum dapat dilihat Learner
+        lain dan Pengajar. Skor hanya dapat dilihat oleh Anda.
       </Text>
 
       <Pressable
@@ -72,20 +69,19 @@ export default function ConsentScreen() {
         style={{
           alignItems: 'center',
           flexDirection: 'row',
-          marginBottom: 20,
-          minHeight: 44,
+          minHeight: 52,
         }}
       >
         <View
           style={{
             alignItems: 'center',
             borderColor: colors.primary,
-            borderRadius: 4,
-            borderWidth: 1,
-            height: 22,
+            borderRadius: 5,
+            borderWidth: 1.5,
+            height: 24,
             justifyContent: 'center',
-            marginRight: 10,
-            width: 22,
+            marginRight: 12,
+            width: 24,
           }}
         >
           {checked ? (
@@ -102,14 +98,13 @@ export default function ConsentScreen() {
         <Text
           style={{
             color: colors.text,
-            fontFamily: 'PlusJakartaSans_400Regular',
+            fontFamily: 'PlusJakartaSans_600SemiBold',
           }}
         >
           Saya setuju
         </Text>
       </Pressable>
-
-      {error ? (
+      {fieldError ? (
         <Text
           accessibilityRole="alert"
           style={{
@@ -118,37 +113,45 @@ export default function ConsentScreen() {
             marginBottom: 12,
           }}
         >
-          {error}
+          {fieldError}
         </Text>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={!checked || processing}
-        onPress={continueToApp}
-        style={{
-          alignItems: 'center',
-          backgroundColor:
-            !checked || processing ? colors.textMuted : colors.primary,
-          borderRadius: 10,
-          justifyContent: 'center',
-          minHeight: 48,
-          paddingHorizontal: 20,
-        }}
-      >
-        {processing ? (
-          <ActivityIndicator color={colors.background} />
-        ) : (
+      <Link href="/privacy" asChild>
+        <Pressable
+          accessibilityRole="link"
+          style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}
+        >
           <Text
             style={{
-              color: colors.background,
+              color: colors.primary,
               fontFamily: 'PlusJakartaSans_600SemiBold',
             }}
           >
-            Lanjut
+            Baca kebijakan privasi
           </Text>
-        )}
-      </Pressable>
-    </ScrollView>
+        </Pressable>
+      </Link>
+
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          style={{
+            color: colors.danger,
+            fontFamily: 'PlusJakartaSans_400Regular',
+            lineHeight: 20,
+            marginBottom: 12,
+          }}
+        >
+          {error}
+        </Text>
+      ) : null}
+      <Button
+        title="Lanjut"
+        disabled={!checked}
+        loading={processing}
+        onPress={continueToApp}
+      />
+    </ScreenContainer>
   );
 }

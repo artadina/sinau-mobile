@@ -1,5 +1,8 @@
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { Alert, Pressable, Text } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
+import { Button } from '../../components/Button';
+import { ScreenContainer } from '../../components/ScreenContainer';
 import { colors } from '../../theme/colors';
 
 export default function HomeScreen() {
@@ -19,44 +22,58 @@ export default function HomeScreen() {
   };
 
   return (
-    <View
-      style={{
-        alignItems: 'center',
-        backgroundColor: colors.background,
-        flex: 1,
-        justifyContent: 'center',
-        padding: 24,
-      }}
-    >
+    <ScreenContainer centered>
       <Text
         style={{
           color: colors.primary,
           fontFamily: 'PlusJakartaSans_700Bold',
-          fontSize: 24,
-          marginBottom: 24,
+          fontSize: 26,
+          marginBottom: 8,
+          textAlign: 'center',
         }}
       >
         Halo, {user?.name ?? ''}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={signOut}
+      <Text
         style={{
-          backgroundColor: colors.primary,
-          borderRadius: 10,
-          paddingHorizontal: 24,
-          paddingVertical: 12,
+          color: colors.textMuted,
+          fontFamily: 'PlusJakartaSans_400Regular',
+          lineHeight: 23,
+          marginBottom: 24,
+          textAlign: 'center',
         }}
       >
-        <Text
+        Selamat datang di Sinau.
+      </Text>
+      <Link href="/profile" asChild>
+        <Pressable
+          accessibilityRole="button"
           style={{
-            color: colors.background,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
+            alignItems: 'center',
+            backgroundColor: colors.primary,
+            borderRadius: 12,
+            justifyContent: 'center',
+            minHeight: 52,
+            paddingHorizontal: 20,
+            width: '100%',
           }}
         >
-          Keluar
-        </Text>
-      </Pressable>
-    </View>
+          <Text
+            style={{
+              color: colors.background,
+              fontFamily: 'PlusJakartaSans_600SemiBold',
+              fontSize: 15,
+            }}
+          >
+            Profil
+          </Text>
+        </Pressable>
+      </Link>
+      <Button
+        title="Keluar"
+        variant="secondary"
+        onPress={signOut}
+      />
+    </ScreenContainer>
   );
 }
