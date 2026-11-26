@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { Button } from '../components/Button';
+import { ActivityIndicator } from 'react-native';
+import { ErrorState } from '../components/ErrorState';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../auth/AuthProvider';
 import { hasCompletedOnboarding } from '../storage/onboarding';
@@ -35,35 +35,16 @@ export default function EntryScreen() {
 
   if (checking || status === 'memuat') {
     return (
-      <View
-        style={{
-          alignItems: 'center',
-          backgroundColor: colors.background,
-          flex: 1,
-          justifyContent: 'center',
-        }}
-      >
+      <ScreenContainer scroll={false} centered>
         <ActivityIndicator color={colors.primary} />
-      </View>
+      </ScreenContainer>
     );
   }
 
   if (error) {
     return (
       <ScreenContainer centered>
-        <Text
-          accessibilityRole="alert"
-          style={{
-            color: colors.text,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            lineHeight: 24,
-            marginBottom: 20,
-            textAlign: 'center',
-          }}
-        >
-          {error}
-        </Text>
-        <Button title="Coba lagi" onPress={retryOnboardingCheck} />
+        <ErrorState message={error} onRetry={retryOnboardingCheck} />
       </ScreenContainer>
     );
   }

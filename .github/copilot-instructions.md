@@ -16,3 +16,10 @@
 ## Cara kerja
 - Kerjakan hanya tahap yang diminta. Tampilkan rencana file dulu.
 - Akhiri dengan daftar FR/AC terpenuhi, belum, dan asumsi.
+
+## Desain
+- docs/design/sinau_learner_mobile_ui.html HANYA referensi gaya (palet, nuansa, daftar layar). Jangan menyalin tata letak persisnya, teks, atau data contohnya. Fitur dan isi mengikuti PRD.
+- Pengguna: dewasa 25+ tahun, literasi digital terbatas. Utamakan: teks besar, area ketuk besar, satu tujuan per layar, label teks pada semua ikon, bahasa awam, alur sependek mungkin.
+- Ukuran teks minimal: isi 17, keterangan 15, tidak ada teks di bawah 14; judul layar 24-26. Area ketuk minimal 48, tombol utama 52-56.
+- Gunakan token dari src/theme (colors, typography, spacing). Dilarang menulis ukuran font, warna, atau jarak langsung di layar (hard-coded).
+- Hormati ukuran font sistem dengan batas maxFontSizeMultiplier 1.3.

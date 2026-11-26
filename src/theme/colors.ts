@@ -1,13 +1,20 @@
-// Nilai awal; bisa disesuaikan dengan skala maroon di mockup panel Admin.
+// NFR-10: warna teks dan aksi dipilih agar tetap terbaca dengan kontras tinggi.
 export const colors = {
   primary: '#800020',
-  primaryDark: '#5c0017',
-  primarySoft: '#f7e6ea',
-  background: '#ffffff',
-  surface: '#faf7f8',
-  text: '#1f1a1c',
-  textMuted: '#6b6366',
-  border: '#e7dfe2',
-  success: '#16794c',
-  danger: '#b3261e',
-};
+  primaryDark: '#580016',
+  primarySoft: '#fff1f2',
+  rose: '#be123c',
+  background: '#f8fafc',
+  surface: '#ffffff',
+  card: '#ffffff',
+  shadow: '#0f172a',
+  text: '#0f172a',
+  textMuted: '#475569',
+  border: '#e2e8f0',
+  success: '#166534',
+  successSoft: '#dcfce7',
+  warning: '#854d0e',
+  warningSoft: '#fef3c7',
+  danger: '#b91c1c',
+  disabled: '#e2e8f0',
+} as const;

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import { ApiError } from '../../api/client';
-import { useAuth } from '../../auth/AuthProvider';
-import { Button } from '../../components/Button';
-import { ScreenContainer } from '../../components/ScreenContainer';
-import { TextField } from '../../components/TextField';
-import { colors } from '../../theme/colors';
+import { Alert } from 'react-native';
+import { ApiError } from '../../../api/client';
+import { useAuth } from '../../../auth/AuthProvider';
+import { AppText } from '../../../components/AppText';
+import { Button } from '../../../components/Button';
+import { Card } from '../../../components/Card';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { TextField } from '../../../components/TextField';
+import { colors } from '../../../theme/colors';
+import { spacing } from '../../../theme/spacing';
 
 function firstError(
   fieldErrors: Record<string, string[]> | undefined,
@@ -144,13 +147,23 @@ export default function ProfileScreen() {
 
   return (
     <ScreenContainer>
-      <Text style={pageTitleStyle}>Profil</Text>
-      <Text style={introStyle}>
+      <AppText
+        variant="title"
+        style={{ color: colors.primary, marginBottom: spacing.xxs }}
+      >
+        Profil
+      </AppText>
+      <AppText
+        variant="body"
+        style={{ color: colors.textMuted, marginBottom: spacing.lg }}
+      >
         Kelola informasi akun Anda di sini.
-      </Text>
+      </AppText>
 
-      <View style={sectionStyle}>
-        <Text style={sectionTitleStyle}>Informasi akun</Text>
+      <Card>
+        <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+          Informasi akun
+        </AppText>
         <TextField
           autoCapitalize="words"
           error={firstError(profileFieldErrors, 'name')}
@@ -181,10 +194,12 @@ export default function ProfileScreen() {
           loading={savingProfile}
           onPress={saveProfile}
         />
-      </View>
+      </Card>
 
-      <View style={sectionStyle}>
-        <Text style={sectionTitleStyle}>Ubah password</Text>
+      <Card>
+        <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+          Ubah password
+        </AppText>
         <TextField
           autoCapitalize="none"
           autoComplete="current-password"
@@ -222,24 +237,31 @@ export default function ProfileScreen() {
           loading={savingPassword}
           onPress={savePassword}
         />
-      </View>
+      </Card>
 
-      <View style={sectionStyle}>
-        <Text style={sectionTitleStyle}>Keluar dari akun</Text>
+      <Card>
+        <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+          Keluar dari akun
+        </AppText>
         <Button
           title="Keluar"
           loading={loggingOut}
           variant="secondary"
           onPress={signOut}
         />
-      </View>
+      </Card>
 
-      <View style={[sectionStyle, { borderColor: colors.danger }]}>
-        <Text style={sectionTitleStyle}>Hapus akun</Text>
-        <Text style={bodyStyle}>
+      <Card tone="danger">
+        <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+          Hapus akun
+        </AppText>
+        <AppText
+          variant="body"
+          style={{ color: colors.textMuted, marginBottom: spacing.sm }}
+        >
           Akun dan data personal akan dihapus sesuai kebijakan data. Tindakan
           ini tidak dapat dibatalkan.
-        </Text>
+        </AppText>
         {!confirmingDeletion ? (
           <Button
             title="Lanjutkan hapus akun"
@@ -282,7 +304,7 @@ export default function ProfileScreen() {
             />
           </>
         )}
-      </View>
+      </Card>
     </ScreenContainer>
   );
 }
@@ -295,53 +317,14 @@ function InlineMessage({
   success?: boolean;
 }) {
   return (
-    <Text
+    <AppText
       accessibilityRole={success ? undefined : 'alert'}
       style={{
         color: success ? colors.success : colors.danger,
-        fontFamily: 'PlusJakartaSans_400Regular',
-        lineHeight: 21,
-        marginBottom: 12,
+        marginBottom: spacing.sm,
       }}
     >
       {message}
-    </Text>
+    </AppText>
   );
 }
-
-const pageTitleStyle = {
-  color: colors.primary,
-  fontFamily: 'PlusJakartaSans_700Bold' as const,
-  fontSize: 28,
-  marginBottom: 6,
-};
-
-const introStyle = {
-  color: colors.textMuted,
-  fontFamily: 'PlusJakartaSans_400Regular' as const,
-  lineHeight: 23,
-  marginBottom: 20,
-};
-
-const sectionStyle = {
-  backgroundColor: colors.surface,
-  borderColor: colors.border,
-  borderRadius: 16,
-  borderWidth: 1,
-  marginBottom: 18,
-  padding: 16,
-};
-
-const sectionTitleStyle = {
-  color: colors.text,
-  fontFamily: 'PlusJakartaSans_700Bold' as const,
-  fontSize: 17,
-  marginBottom: 14,
-};
-
-const bodyStyle = {
-  color: colors.textMuted,
-  fontFamily: 'PlusJakartaSans_400Regular' as const,
-  lineHeight: 22,
-  marginBottom: 14,
-};

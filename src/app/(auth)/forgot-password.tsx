@@ -1,11 +1,13 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 import { ApiError, api } from '../../api/client';
+import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TextField } from '../../components/TextField';
 import { colors } from '../../theme/colors';
+import { spacing } from '../../theme/spacing';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
@@ -43,27 +45,22 @@ export default function ForgotPasswordScreen() {
 
   return (
     <ScreenContainer centered>
-      <Text
-        style={{
-          color: colors.primary,
-          fontFamily: 'PlusJakartaSans_700Bold',
-          fontSize: 26,
-          marginBottom: 10,
-        }}
+      <AppText
+        variant="title"
+        style={{ color: colors.primary, marginBottom: spacing.xs }}
       >
         Lupa password?
-      </Text>
-      <Text
+      </AppText>
+      <AppText
+        variant="body"
         style={{
           color: colors.textMuted,
-          fontFamily: 'PlusJakartaSans_400Regular',
-          lineHeight: 24,
-          marginBottom: 24,
+          marginBottom: spacing.xl,
         }}
       >
         Masukkan email akun Anda. Jika terdaftar, tautan untuk mengatur ulang
         password akan dikirim ke email.
-      </Text>
+      </AppText>
       <TextField
         autoCapitalize="none"
         autoComplete="email"
@@ -78,65 +75,51 @@ export default function ForgotPasswordScreen() {
 
       {successMessage ? (
         <>
-          <Text
+          <AppText
             accessibilityRole="alert"
             style={{
               color: colors.success,
-              fontFamily: 'PlusJakartaSans_600SemiBold',
-              lineHeight: 22,
-              marginBottom: 10,
+              marginBottom: spacing.xs,
             }}
           >
             {successMessage}
-          </Text>
-          <Text
+          </AppText>
+          <AppText
+            variant="body"
             style={{
               color: colors.text,
-              fontFamily: 'PlusJakartaSans_400Regular',
-              lineHeight: 23,
-              marginBottom: 16,
+              marginBottom: spacing.md,
             }}
           >
             Buka tautan di email untuk membuat password baru melalui halaman
             web. Setelah berhasil, kembali ke aplikasi dan masuk dengan
             password baru.
-          </Text>
+          </AppText>
         </>
       ) : null}
 
       {error ? (
-        <Text
+        <AppText
           accessibilityRole="alert"
           style={{
             color: colors.danger,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            lineHeight: 20,
-            marginBottom: 14,
+            marginBottom: spacing.sm,
           }}
         >
           {error}
-        </Text>
+        </AppText>
       ) : null}
       {!successMessage ? (
-        <Button
-          title="Kirim tautan"
-          loading={processing}
-          onPress={submit}
-        />
+        <Button title="Kirim tautan" loading={processing} onPress={submit} />
       ) : null}
       <Link href="/login" asChild>
         <Pressable
           accessibilityRole="link"
-          style={{ alignSelf: 'center', justifyContent: 'center', minHeight: 48 }}
+          style={{ alignSelf: 'center', justifyContent: 'center', minHeight: spacing.tapMin }}
         >
-          <Text
-            style={{
-              color: colors.primary,
-              fontFamily: 'PlusJakartaSans_600SemiBold',
-            }}
-          >
+          <AppText variant="bodyStrong" style={{ color: colors.primary }}>
             Kembali ke masuk
-          </Text>
+          </AppText>
         </Pressable>
       </Link>
     </ScreenContainer>

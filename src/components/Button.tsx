@@ -1,15 +1,16 @@
 import {
   ActivityIndicator,
   Pressable,
-  Text,
   type PressableProps,
 } from 'react-native';
 import { colors } from '../theme/colors';
+import { AppText } from './AppText';
+import { spacing } from '../theme/spacing';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
   loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'text' | 'danger';
 };
 
 export function Button({
@@ -20,12 +21,20 @@ export function Button({
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const backgroundColor =
-    variant === 'danger'
+  const backgroundColor = isDisabled
+    ? colors.disabled
+    : variant === 'danger'
       ? colors.danger
       : variant === 'secondary'
         ? colors.primarySoft
-        : colors.primary;
+        : variant === 'text'
+          ? 'transparent'
+          : colors.primary;
+  const textColor = isDisabled
+    ? colors.textMuted
+    : variant === 'secondary' || variant === 'text'
+      ? colors.primary
+      : colors.surface;
 
   return (
     <Pressable
@@ -35,29 +44,26 @@ export function Button({
       {...props}
       style={({ pressed }) => ({
         alignItems: 'center',
-        backgroundColor: isDisabled ? colors.textMuted : backgroundColor,
-        borderRadius: 12,
+        backgroundColor,
+        borderRadius: spacing.buttonRadius,
         justifyContent: 'center',
-        minHeight: 52,
-        marginBottom: 12,
+        minHeight: spacing.buttonHeight,
+        marginBottom: spacing.sm,
         opacity: pressed && !isDisabled ? 0.88 : 1,
-        paddingHorizontal: 20,
+        paddingHorizontal: spacing.lg,
       })}
     >
       {loading ? (
-        <ActivityIndicator
-          color={variant === 'secondary' ? colors.primary : colors.background}
-        />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text
+        <AppText
+          variant="button"
           style={{
-            color: variant === 'secondary' ? colors.primary : colors.background,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
-            fontSize: 15,
+            color: textColor,
           }}
         >
           {title}
-        </Text>
+        </AppText>
       )}
     </Pressable>
   );

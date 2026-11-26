@@ -1,11 +1,13 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { colors } from '../../theme/colors';
+import { spacing } from '../../theme/spacing';
 
 export default function ConsentScreen() {
   const { setConsentDone } = useAuth();
@@ -39,28 +41,23 @@ export default function ConsentScreen() {
 
   return (
     <ScreenContainer centered>
-      <Text
-        style={{
-          color: colors.primary,
-          fontFamily: 'PlusJakartaSans_700Bold',
-          fontSize: 26,
-          marginBottom: 16,
-        }}
+      <AppText
+        variant="title"
+        style={{ color: colors.primary, marginBottom: spacing.md }}
       >
         Persetujuan penggunaan data
-      </Text>
-      <Text
+      </AppText>
+      <AppText
+        variant="body"
         style={{
           color: colors.text,
-          fontFamily: 'PlusJakartaSans_400Regular',
-          lineHeight: 25,
-          marginBottom: 20,
+          marginBottom: spacing.lg,
         }}
       >
         Sinau mencatat informasi akun dan aktivitas belajar agar perkembangan
         Anda tersimpan. Nama dan isi diskusi di forum dapat dilihat Learner
         lain dan Pengajar. Skor hanya dapat dilihat oleh Anda.
-      </Text>
+      </AppText>
 
       <Pressable
         accessibilityRole="checkbox"
@@ -69,82 +66,66 @@ export default function ConsentScreen() {
         style={{
           alignItems: 'center',
           flexDirection: 'row',
-          minHeight: 52,
+          minHeight: spacing.tapMin,
+          paddingVertical: spacing.xs,
         }}
       >
         <View
           style={{
             alignItems: 'center',
             borderColor: colors.primary,
-            borderRadius: 5,
+            borderRadius: spacing.xxs,
             borderWidth: 1.5,
-            height: 24,
+            backgroundColor: checked ? colors.primarySoft : colors.surface,
+            height: spacing.checkboxSize,
             justifyContent: 'center',
-            marginRight: 12,
-            width: 24,
+            marginRight: spacing.sm,
+            width: spacing.checkboxSize,
           }}
         >
           {checked ? (
-            <Text
-              style={{
-                color: colors.primary,
-                fontFamily: 'PlusJakartaSans_700Bold',
-              }}
-            >
+            <AppText variant="bodyStrong" style={{ color: colors.primary }}>
               ✓
-            </Text>
+            </AppText>
           ) : null}
         </View>
-        <Text
-          style={{
-            color: colors.text,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
-          }}
-        >
+        <AppText variant="bodyStrong" style={{ color: colors.text }}>
           Saya setuju
-        </Text>
+        </AppText>
       </Pressable>
       {fieldError ? (
-        <Text
+        <AppText
           accessibilityRole="alert"
           style={{
             color: colors.danger,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            marginBottom: 12,
+            marginBottom: spacing.sm,
           }}
         >
           {fieldError}
-        </Text>
+        </AppText>
       ) : null}
 
       <Link href="/privacy" asChild>
         <Pressable
           accessibilityRole="link"
-          style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' }}
+          style={{ alignSelf: 'flex-start', minHeight: spacing.tapMin, justifyContent: 'center' }}
         >
-          <Text
-            style={{
-              color: colors.primary,
-              fontFamily: 'PlusJakartaSans_600SemiBold',
-            }}
-          >
+          <AppText variant="bodyStrong" style={{ color: colors.primary }}>
             Baca kebijakan privasi
-          </Text>
+          </AppText>
         </Pressable>
       </Link>
 
       {error ? (
-        <Text
+        <AppText
           accessibilityRole="alert"
           style={{
             color: colors.danger,
-            fontFamily: 'PlusJakartaSans_400Regular',
-            lineHeight: 20,
-            marginBottom: 12,
+            marginBottom: spacing.sm,
           }}
         >
           {error}
-        </Text>
+        </AppText>
       ) : null}
       <Button
         title="Lanjut"

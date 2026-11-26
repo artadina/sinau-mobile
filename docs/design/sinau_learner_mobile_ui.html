@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sinau - Aplikasi Mobile Learner (UMKM)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        maroon: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#e11d48',
+                            600: '#be123c',
+                            700: '#9f1239',
+                            800: '#800020', // Primary Maroon Sinau
+                            900: '#580016',
+                            950: '#34000b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Mobile Simulator Screen Setup */
+        body {
+            background-color: #0f172a;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-h: 100vh;
+            margin: 0;
+            padding: 16px;
+        }
+
+        /* Glassmorphism utility */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        /* Hide Scrollbar for clean mobile feel */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Phone Frame */
+        .phone-frame {
+            width: 100%;
+            max-width: 412px;
+            height: 840px;
+            background-color: #f8fafc;
+            border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 0 12px #1e293b;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MOBILE PHONE CONTAINER -->
+    <div class="phone-frame text-slate-800">
+        
+        <!-- STATUS BAR (Android style) -->
+        <div class="h-10 bg-maroon-950 text-white px-6 flex justify-between items-center text-xs font-semibold z-50 shrink-0">
+            <span>09:41</span>
+            <div class="w-20 h-4 bg-black/40 rounded-full flex items-center justify-center">
+                <div class="w-3 h-3 rounded-full bg-slate-900 border border-slate-700"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery-charging" class="w-4 h-4"></i>
+            </div>
+        </div>
+
+        <!-- APP HEADER (Sticky) -->
+        <header id="mobile-header" class="bg-gradient-to-r from-maroon-900 to-maroon-800 text-white p-4 flex items-center justify-between shrink-0 shadow-md">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center font-extrabold text-lg border border-white/20 text-rose-200">
+                    S
+                </div>
+                <div>
+                    <h1 class="font-bold text-sm leading-none">SINAU MOBILE</h1>
+                    <span class="text-[10px] text-rose-200 font-medium">Pasta Nafisa Learner</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="triggerToast('Badge Personal: 2 Terkumpul!')" class="p-2 rounded-xl bg-white/10 text-amber-300 hover:bg-white/20">
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- DYNAMIC SCREEN CONTENT AREA (Scrollable) -->
+        <main class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-5 bg-slate-100 relative flex flex-col justify-center">
+            
+            <!-- TOAST NOTIFICATION FLOATING -->
+            <div id="mobile-toast" class="hidden absolute top-3 left-4 right-4 z-50 p-3 rounded-xl bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 border border-slate-700 animate-bounce">
+                <i data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
+                <span id="mobile-toast-text">Notifikasi mobile.</span>
+            </div>
+
+            <!-- ================= SCREEN 1A: LOGIN (STANDALONE SCREEN - FR-L03) ================= -->
+            <div id="screen-login" class="space-y-4 my-auto">
+                <div class="text-center space-y-2 mb-6">
+                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-maroon-800 to-rose-600 text-white flex items-center justify-center mx-auto text-2xl font-extrabold shadow-lg shadow-maroon-950/20 border border-white/20">
+                        S
+                    </div>
+                    <h2 class="font-extrabold text-lg text-slate-800">Masuk ke SINAU</h2>
+                    <p class="text-xs text-slate-500">Platform belajar mandiri UMKM Pasta Nafisa</p>
+                </div>
+
+                <!-- LOGIN FORM -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <form class="space-y-3" onsubmit="handleLogin(event)">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Email Learner <span class="text-rose-500">*</span></label>
+                            <input type="email" required id="login-email" placeholder="siti@pastanafisa.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <input type="password" required id="login-password" placeholder="Masukkan password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40 pr-10">
+                                <button type="button" onclick="togglePassVisibility('login-password', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[11px] pt-1">
+                            <label class="flex items-center gap-2 cursor-pointer text-slate-600">
+                                <input type="checkbox" checked class="w-3.5 h-3.5 text-maroon-800 rounded border-slate-300">
+                                <span>Ingat Saya</span>
+                            </label>
+                            <button type="button" onclick="triggerToast('Tautan reset password terkirim ke email (FR-L04).')" class="font-bold text-maroon-800 hover:underline">
+                                Lupa Password?
+                            </button>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-maroon-800 hover:bg-maroon-900 text-white font-bold text-xs rounded-xl shadow transition mt-2">
+                            Masuk Ke Aplikasi &rarr;
+                        </button>
+                    </form>
+                </div>
+
+                <!-- LINK TO REGISTER SCREEN -->
+                <div class="text-center pt-2">
+                    <p class="text-xs text-slate-600">
+                        Belum punya akun? 
+                        <button onclick="switchAuthScreen('register')" class="font-bold text-maroon-800 hover:underline ml-1">
+                            Daftar Sekarang
+                        </button>
+                    </p>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 1B: REGISTER (STANDALONE SCREEN - FR-L01) ================= -->
+            <div id="screen-register" class="space-y-4 my-auto hidden">
+                <div class="text-center space-y-1 mb-2">
+                    <h2 class="font-extrabold text-lg text-slate-800">Daftar Akun Baru</h2>
+                    <p class="text-xs text-slate-500">Pembelajaran mandiri untuk staf & pemilik UMKM</p>
+                </div>
+
+                <!-- REGISTER FORM -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <form class="space-y-3" onsubmit="handleRegister(event)">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Lengkap / Panggilan <span class="text-rose-500">*</span></label>
+                            <input type="text" required id="reg-name" placeholder="Siti Rahma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Usaha / UMKM (Opsional)</label>
+                            <input type="text" id="reg-business" placeholder="Pasta Nafisa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Alamat Email <span class="text-rose-500">*</span></label>
+                            <input type="email" required id="reg-email" placeholder="siti@pastanafisa.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <input type="password" required minlength="8" id="reg-password" placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40 pr-10">
+                                <button type="button" onclick="togglePassVisibility('reg-password', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Konfirmasi Password <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <input type="password" required minlength="8" id="reg-confirm-password" placeholder="Ulangi password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-maroon-800/40 pr-10">
+                                <button type="button" onclick="togglePassVisibility('reg-confirm-password', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 bg-rose-50 border border-rose-100 rounded-xl text-[10px] text-maroon-900 font-medium">
+                            Role otomatis ditetapkan sebagai <strong>Learner</strong> (AB-01).
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-maroon-800 hover:bg-maroon-900 text-white font-bold text-xs rounded-xl shadow transition">
+                            Daftar & Lanjut Ke Persetujuan Data &rarr;
+                        </button>
+                    </form>
+                </div>
+
+                <!-- LINK TO LOGIN SCREEN -->
+                <div class="text-center pt-1">
+                    <p class="text-xs text-slate-600">
+                        Sudah punya akun? 
+                        <button onclick="switchAuthScreen('login')" class="font-bold text-maroon-800 hover:underline ml-1">
+                            Kembali ke Login
+                        </button>
+                    </p>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 0: PRIVACY CONSENT FORM (FR-L02) ================= -->
+            <div id="screen-consent" class="space-y-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hidden my-auto">
+
+                <div class="space-y-3 pt-2">
+                    <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-rose-50/50 cursor-pointer text-xs">
+                        <input type="checkbox" id="consent-check" onchange="toggleConsentBtn()" class="mt-0.5 w-4 h-4 text-maroon-800 rounded border-slate-300">
+                        <span class="text-slate-700 font-medium">Saya memahami dan menyetujui pengumpulan data belajar saya (FR-L02).</span>
+                    </label>
+
+                    <button id="consent-btn" disabled onclick="closeConsent()" class="w-full py-3 bg-slate-300 text-slate-500 font-bold text-xs rounded-xl shadow transition">
+                        Saya Setuju & Lanjutkan &rarr;
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 1: BERANDA & LANJUTKAN BELAJAR (FR-L14) ================= -->
+            <div id="screen-home" class="space-y-4">
+                <!-- Welcome Banner -->
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-maroon-800 space-y-1">
+                    <span class="text-[10px] font-extrabold text-maroon-800 uppercase tracking-wider">Selamat Datang, Siti!</span>
+                    <h3 class="font-bold text-sm text-slate-800">Siap Melanjutkan Belajar Hari Ini?</h3>
+                    <p class="text-xs text-slate-500">Materi ringkas siap dipelajari di sela waktu jam kerja.</p>
+                </div>
+
+                <!-- Continue Learning Card (FR-L14) -->
+                <div class="bg-gradient-to-br from-maroon-900 to-maroon-800 text-white p-4 rounded-2xl shadow-lg relative overflow-hidden space-y-3">
+                    <div class="flex justify-between items-start">
+                        <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold text-rose-200">LANJUTKAN BELAJAR</span>
+                        <span class="text-[10px] text-rose-200">Sisa 02:05 Min</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">Unit 2: Manajemen Stok & FIFO</h4>
+                        <p class="text-xs text-rose-100">Modul: Supply Chain Management</p>
+                    </div>
+                    <!-- Video Position Bar (FR-L10) -->
+                    <div class="w-full bg-black/30 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-rose-400 h-full" style="width: 65%"></div>
+                    </div>
+                    <button onclick="switchScreen('unit-view')" class="w-full py-2 bg-white text-maroon-900 font-bold text-xs rounded-xl shadow hover:bg-rose-50 transition flex items-center justify-center gap-2">
+                        <i data-lucide="play-circle" class="w-4 h-4 text-maroon-800"></i> Putar Video (Dari 03:15)
+                    </button>
+                </div>
+
+                <!-- Active Modules List (FR-L08) -->
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h4 class="font-bold text-xs text-slate-600 uppercase tracking-wider">Modul Pembelajaran (Terbit)</h4>
+                        <span class="text-[10px] text-slate-400 font-medium">2 Modul Tersedia</span>
+                    </div>
+
+                    <!-- Module Card 1 -->
+                    <div onclick="switchScreen('module-detail')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 cursor-pointer hover:border-maroon-300 transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-maroon-800 text-white font-bold flex items-center justify-center text-xs">
+                                SCM
+                            </div>
+                            <div class="flex-1">
+                                <h5 class="font-bold text-xs text-slate-800">Supply Chain Management</h5>
+                                <p class="text-[10px] text-slate-500">4 Unit &bull; Estimasi Total 18 Menit</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>Progres: 50% (2/4 Unit)</span>
+                            <span class="font-bold text-emerald-700">Aktif</span>
+                        </div>
+                    </div>
+
+                    <!-- Module Card 2 -->
+                    <div onclick="switchScreen('module-detail')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 cursor-pointer hover:border-maroon-300 transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-rose-700 text-white font-bold flex items-center justify-center text-xs">
+                                PIB
+                            </div>
+                            <div class="flex-1">
+                                <h5 class="font-bold text-xs text-slate-800">Product Identity & Branding</h5>
+                                <p class="text-[10px] text-slate-500">3 Unit &bull; Estimasi Total 12 Menit</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>Progres: 0% (0/3 Unit)</span>
+                            <span class="font-bold text-slate-400">Belum Mulai</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 2: DETAIL MODUL & URUTAN BELAJAR (FR-L09) ================= -->
+            <div id="screen-module-detail" class="space-y-4 hidden">
+                <button onclick="switchScreen('home')" class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke Beranda
+                </button>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-maroon-800 text-white font-bold flex items-center justify-center text-sm shadow">
+                            SCM
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm text-slate-800">Supply Chain Management</h3>
+                            <p class="text-xs text-slate-500">Tujuan: Memahami rantai pasok bahan baku & efisiensi stok kuliner.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 3: PEMUTAR VIDEO UNIT & BACAAN (FR-L10, L11) ================= -->
+            <div id="screen-unit-view" class="space-y-4 hidden">
+                <button onclick="switchScreen('module-detail')" class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke Modul
+                </button>
+
+                <!-- Embedded Video Player Mockup -->
+                <div class="w-full bg-slate-900 rounded-2xl overflow-hidden shadow-lg relative aspect-video flex flex-col justify-between p-3 text-white">
+                    <div class="flex justify-between items-center text-[10px]">
+                        <span class="bg-black/60 px-2 py-0.5 rounded text-rose-300 font-semibold">Video Unit 2</span>
+                        <span class="bg-black/60 px-2 py-0.5 rounded text-slate-300">03:15 / 05:10</span>
+                    </div>
+                    <div class="text-center">
+                        <button onclick="triggerToast('Video diputar dari posisi terakhir (FR-L10).')" class="w-12 h-12 rounded-full bg-maroon-800/90 text-white flex items-center justify-center mx-auto shadow-xl hover:scale-105 transition">
+                            <i data-lucide="play" class="w-6 h-6 ml-0.5"></i>
+                        </button>
+                    </div>
+                    <div class="w-full bg-white/20 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-rose-500 h-full" style="width: 60%"></div>
+                    </div>
+                </div>
+
+                <!-- Tabs: Bacaan Ringkas vs Kuis Unit -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+                    <div class="flex border-b border-slate-200 pb-2">
+                        <button onclick="switchUnitTab('reading')" id="tab-btn-reading" class="flex-1 py-1.5 text-center text-xs font-bold text-maroon-800 border-b-2 border-maroon-800">Bacaan Ringkas (FR-L11)</button>
+                        <button onclick="switchUnitTab('quiz')" id="tab-btn-quiz" class="flex-1 py-1.5 text-center text-xs font-bold text-slate-400">Kuis Unit (3 Soal)</button>
+                    </div>
+
+                    <!-- Reading Content -->
+                    <div id="unit-tab-reading" class="space-y-2 text-xs text-slate-600 leading-relaxed">
+                        <h4 class="font-bold text-slate-800 text-sm">Prinsip FIFO (First In First Out)</h4>
+                        <p>Bahan baku yang dibeli paling awal harus digunakan terlebih dahulu untuk menghindari kadaluarsa dan waste pada produk seperti saus pasta atau keju.</p>
+                    </div>
+
+                    <!-- Unit Quiz (3-5 Soal dengan Rollback - FR-L28, L29) -->
+                    <div id="unit-tab-quiz" class="space-y-3 hidden text-xs">
+                        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                            <span class="font-bold text-slate-800 block">Soal 1 dari 3 (Latihan Unit)</span>
+                            <p class="text-slate-700 mt-1">Mengapa tanggal kadaluarsa saus pasta harus dicatat harian?</p>
+                        </div>
+                        <div class="space-y-2">
+                            <button onclick="triggerQuizFeedback(true)" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-maroon-800 hover:bg-rose-50 transition">
+                                A. Mencegah bahan basi dan terbuang
+                            </button>
+                            <button onclick="triggerQuizFeedback(false)" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-maroon-800 hover:bg-rose-50 transition">
+                                B. Agar rasa saus lebih manis
+                            </button>
+                        </div>
+                        
+                        <!-- Rollback Action Trigger -->
+                        <div class="pt-2 border-t border-slate-100 flex justify-between items-center">
+                            <button onclick="switchUnitTab('reading'); triggerToast('Kembali ke materi (Rollback FR-L29)');" class="text-rose-700 font-bold text-[11px] underline">
+                                &larr; Kurang paham? Rollback ke Materi
+                            </button>
+                            <button onclick="switchScreen('module-detail'); triggerToast('Progres unit tersimpan!');" class="px-3 py-1.5 bg-maroon-800 text-white rounded-lg text-xs font-bold">
+                                Selesai Unit
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 4: PRE-TEST & POST-TEST LAYAR (FR-L17 - L21) ================= -->
+            <div id="screen-pretest" class="space-y-4 hidden">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">PRE-TEST EVALUASI</span>
+                        <span class="text-xs text-slate-400 font-bold">Soal 1 dari 5</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-50 rounded-xl text-xs space-y-1">
+                        <p class="font-bold text-slate-800">"Ini hanya untuk mengetahui pemahaman awalmu, bukan penilaian resmi." (FR-L17)</p>
+                    </div>
+
+                    <h3 class="font-bold text-sm text-slate-800">Apa arti dari persediaan bahan baku berlebih (Overstock)?</h3>
+
+                    <div class="space-y-2 text-xs">
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-rose-50">
+                            <input type="radio" name="test-opt" class="text-maroon-800">
+                            <span>A. Menumpuk bahan yang berisiko busuk</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-rose-50">
+                            <input type="radio" name="test-opt" class="text-maroon-800">
+                            <span>B. Kekurangan stok saat pesanan ramai</span>
+                        </label>
+                    </div>
+
+                    <div class="flex justify-between pt-3 border-t border-slate-100">
+                        <button onclick="switchScreen('module-detail')" class="px-4 py-2 border border-slate-300 text-slate-600 rounded-xl text-xs font-semibold">Batal</button>
+                        <button onclick="switchScreen('test-result')" class="px-5 py-2 bg-maroon-800 text-white rounded-xl text-xs font-bold shadow">Kirim Jawaban</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 5: HASIL TES & PEMBAHASAN (FR-L20, L21) ================= -->
+            <div id="screen-test-result" class="space-y-4 hidden text-center">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-2xl font-extrabold">
+                        80
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-slate-800">Kerja Bagus, Siti!</h3>
+                        <p class="text-xs text-slate-500">Skor Pre-Test kamu berhasil dicatat.</p>
+                    </div>
+
+                    <div class="p-3 bg-slate-50 rounded-xl text-left text-xs space-y-2 border border-slate-200">
+                        <span class="font-bold text-slate-800 block">Pembahasan Singkat Soal #1:</span>
+                        <p class="text-slate-600">Jawaban kamu **Benar**. Overstock menyebabkan biaya ruang simpan membengkak.</p>
+                    </div>
+
+                    <button onclick="switchScreen('module-detail')" class="w-full py-3 bg-maroon-800 text-white font-bold text-xs rounded-xl shadow">
+                        Lanjut Ke Forum Modul &rarr;
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 6: FORUM DISKUSI & MODERASI PELAPORAN (FR-L31 - L35) ================= -->
+            <div id="screen-forum" class="space-y-4 hidden">
+                <button onclick="switchScreen('module-detail')" class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke Modul
+                </button>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-sm text-slate-800">Forum Diskusi Supply Chain</h3>
+                        <button onclick="toggleNewTopicModal()" class="px-3 py-1 bg-maroon-800 text-white rounded-lg text-xs font-bold">+ Buat Topik</button>
+                    </div>
+
+                    <!-- Forum Posts List -->
+                    <div class="space-y-3">
+                        <!-- Post Item 1 -->
+                        <div class="p-3 bg-slate-50 rounded-xl space-y-2 text-xs border border-slate-200">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-slate-800">Budi (Learner UMKM)</span>
+                                <span class="text-[10px] text-slate-400">10 Menit lalu</span>
+                            </div>
+                            <p class="text-slate-700">Mau tanya pengajar, kalau saus kemasan sudah dibuka tahan berapa hari di kulkas?</p>
+                            
+                            <!-- Pengajar Reply Tag (FR-L34) -->
+                            <div class="p-2 bg-rose-50 border-l-2 border-maroon-800 rounded text-[11px] space-y-1">
+                                <span class="font-bold text-maroon-800 flex items-center gap-1">
+                                    <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Ibu Nur (Pengajar)
+                                </span>
+                                <p class="text-slate-700">Maksimal 3-4 hari ya Mas Budi, pastikan tertutup rapat.</p>
+                            </div>
+
+                            <!-- Report Content Button (FR-L35) -->
+                            <div class="flex justify-end pt-1">
+                                <button onclick="reportPost()" class="text-[10px] text-rose-600 font-bold flex items-center gap-1 hover:underline">
+                                    <i data-lucide="flag" class="w-3 h-3"></i> Laporkan Konten
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 7: RIWAYAT & SKOR MILIK SENDIRI (FR-L24 - L27) ================= -->
+            <div id="screen-history" class="space-y-4 hidden">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h3 class="font-bold text-sm text-slate-800">Perkembangan Belajar Saya</h3>
+
+                    <!-- Pre vs Post Personal Chart (FR-L25) -->
+                    <div class="p-3 bg-slate-50 rounded-xl space-y-2 text-xs border border-slate-200">
+                        <span class="font-bold text-slate-700 block">Grafik Pre vs Post (Supply Chain)</span>
+                        <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden flex">
+                            <div class="bg-rose-400 h-full" style="width: 50%" title="Pre-test: 50"></div>
+                            <div class="bg-maroon-800 h-full" style="width: 40%" title="Post-test: 90"></div>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-slate-500 font-semibold">
+                            <span>Pre-Test: 50.0</span>
+                            <span class="text-emerald-700 font-bold">Post-Test: 90.0 (+40.0)</span>
+                        </div>
+                    </div>
+
+                    <!-- Personal Badge Badge (FR-L27) -->
+                    <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-amber-400 text-maroon-950 flex items-center justify-center font-bold">
+                            <i data-lucide="award" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-800">Lencana Personal Diterbitkan</h4>
+                            <p class="text-[10px] text-slate-600">Modul Supply Chain Tuntas (Tanpa Leaderboard)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SCREEN 8: PROFIL LEARNER (FR-L03, L06) ================= -->
+            <div id="screen-profile" class="space-y-4 hidden">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4 text-center">
+                    <div class="w-16 h-16 rounded-full bg-maroon-800 text-white font-extrabold flex items-center justify-center mx-auto text-xl shadow">
+                        SR
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-slate-800">Siti Rahma</h3>
+                        <p class="text-xs text-slate-500">UMKM Pasta Nafisa &bull; Learner</p>
+                    </div>
+
+                    <div class="space-y-2 text-xs text-left pt-2 border-t border-slate-100">
+                        <button onclick="triggerToast('Fitur ubah profil dibuka.')" class="w-full p-2.5 rounded-xl border border-slate-200 flex justify-between items-center font-semibold text-slate-700">
+                            <span>Ubah Profil & Nama Usaha</span>
+                            <span>&rarr;</span>
+                        </button>
+                        <button onclick="triggerToast('Permintaan hapus akun diproses (FR-L06).')" class="w-full p-2.5 rounded-xl border border-rose-200 text-rose-700 flex justify-between items-center font-semibold hover:bg-rose-50">
+                            <span>Minta Hapus Akun & Data (UU PDP)</span>
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- NAVIGATION BOTTOM BAR (Android App Nav Bar) -->
+        <nav id="mobile-nav" class="h-16 bg-white border-t border-slate-200 px-4 flex items-center justify-between shrink-0 z-40 hidden">
+            <button onclick="switchScreen('home')" class="mobile-nav-btn flex-1 text-maroon-800 flex flex-col items-center justify-center gap-0.5 py-1">
+                <i data-lucide="home" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Beranda</span>
+            </button>
+            <button onclick="switchScreen('module-detail')" class="mobile-nav-btn flex-1 text-slate-400 flex flex-col items-center justify-center gap-0.5 py-1">
+                <i data-lucide="book-open" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Modul</span>
+            </button>
+            <button onclick="switchScreen('history')" class="mobile-nav-btn flex-1 text-slate-400 flex flex-col items-center justify-center gap-0.5 py-1">
+                <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Riwayat</span>
+            </button>
+            <button onclick="switchScreen('profile')" class="mobile-nav-btn flex-1 text-slate-400 flex flex-col items-center justify-center gap-0.5 py-1">
+                <i data-lucide="user" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Profil</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- JAVASCRIPT FOR MOBILE SCREEN NAVIGATION -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Switch Standalone Auth Screens (Login <-> Register)
+        function switchAuthScreen(targetAuth) {
+            const screenLogin = document.getElementById('screen-login');
+            const screenRegister = document.getElementById('screen-register');
+            const nav = document.getElementById('mobile-nav');
+
+            nav.classList.add('hidden'); // Ensure bottom nav stays hidden on Auth screens
+
+            if (targetAuth === 'login') {
+                screenLogin.classList.remove('hidden');
+                screenRegister.classList.add('hidden');
+            } else {
+                screenRegister.classList.remove('hidden');
+                screenLogin.classList.add('hidden');
+            }
+        }
+
+        // Toggle Password Field Eye Icon Visibility
+        function togglePassVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = '<i data-lucide="eye-off" class="w-4 h-4"></i>';
+            } else {
+                input.type = 'password';
+                btn.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>';
+            }
+            lucide.createIcons();
+        }
+
+        // Handle Login Submission
+        function handleLogin(event) {
+            event.preventDefault();
+            triggerToast("Login berhasil! Mengalihkan ke Beranda...");
+            switchScreen('home');
+        }
+
+        // Handle Registration Submission
+        function handleRegister(event) {
+            event.preventDefault();
+            const pass = document.getElementById('reg-password').value;
+            const confirmPass = document.getElementById('reg-confirm-password').value;
+
+            if (pass !== confirmPass) {
+                triggerToast("Konfirmasi password tidak cocok!");
+                return;
+            }
+
+            triggerToast("Pendaftaran berhasil! Silakan tinjau persetujuan data.");
+            document.getElementById('screen-register').classList.add('hidden');
+            document.getElementById('screen-consent').classList.remove('hidden');
+        }
+
+        // Consent check handler
+        function toggleConsentBtn() {
+            const check = document.getElementById('consent-check');
+            const btn = document.getElementById('consent-btn');
+            if (check.checked) {
+                btn.disabled = false;
+                btn.className = "w-full py-3 bg-maroon-800 text-white font-bold text-xs rounded-xl shadow hover:bg-maroon-900 transition";
+            } else {
+                btn.disabled = true;
+                btn.className = "w-full py-3 bg-slate-300 text-slate-500 font-bold text-xs rounded-xl shadow transition";
+            }
+        }
+
+        function closeConsent() {
+            document.getElementById('screen-consent').classList.add('hidden');
+            switchScreen('home');
+            triggerToast("Consent data disetujui (FR-L02). Selamat belajar!");
+        }
+
+        // Switch Mobile Screens & Control Navigation Bar Visibility
+        function switchScreen(screenKey) {
+            const screens = ['login', 'register', 'consent', 'home', 'module-detail', 'unit-view', 'pretest', 'test-result', 'forum', 'history', 'profile'];
+            const nav = document.getElementById('mobile-nav');
+
+            screens.forEach(s => {
+                const el = document.getElementById(`screen-${s}`);
+                if (el) el.classList.add('hidden');
+            });
+
+            const target = document.getElementById(`screen-${screenKey}`);
+            if (target) target.classList.remove('hidden');
+
+            // Show Bottom Navigation only on main app screens
+            const mainAppScreens = ['home', 'module-detail', 'unit-view', 'pretest', 'test-result', 'forum', 'history', 'profile'];
+            if (mainAppScreens.includes(screenKey)) {
+                nav.classList.remove('hidden');
+            } else {
+                nav.classList.add('hidden');
+            }
+        }
