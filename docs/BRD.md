@@ -163,7 +163,7 @@ Kebutuhan bisnis berikut diturunkan dari daftar kebutuhan fungsional (FR) dan li
 
 **Alur Learner:**
 
-1. Daftar, lalu menyetujui penggunaan data (consent), lalu melihat onboarding singkat.
+1. Saat pertama kali membuka aplikasi, pengguna melihat onboarding singkat sekali. Setelah itu pengguna dapat daftar atau login; pengguna baru menyetujui penggunaan data sebelum masuk.
 2. Dari beranda, memilih modul dan mengerjakan pre-test sebagai pengukur awal.
 3. Setelah pre-test, forum diskusi modul terbuka dan dapat diakses kapan saja. Bila bingung saat membaca unit, Learner bertanya di forum dan dijawab sesama Learner; Pengajar juga dapat membalas. Konten yang tidak pantas dapat dilaporkan.
 4. Mempelajari unit secara berurutan: video pendek dan materi singkat, lalu kuis atau studi kasus unit (3 sampai 5 soal).

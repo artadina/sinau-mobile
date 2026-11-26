@@ -1,84 +1,75 @@
+import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable } from 'react-native';
-import { BASE_URL } from '../api/client';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { Button } from '../components/Button';
+import { ScreenContainer } from '../components/ScreenContainer';
+import { useAuth } from '../auth/AuthProvider';
+import { hasCompletedOnboarding } from '../storage/onboarding';
 import { colors } from '../theme/colors';
 
-export default function Home() {
-  const [status, setStatus] = useState<'loading' | 'ok' | 'fail'>('loading');
-
-  const check = async () => {
-    setStatus('loading');
-    try {
-      const res = await fetch(`${BASE_URL}/up`); // rute cek kesehatan bawaan Laravel
-      setStatus(res.ok ? 'ok' : 'fail');
-    } catch {
-      setStatus('fail');
-    }
-  };
+export default function EntryScreen() {
+  const { status } = useAuth();
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    check();
+    hasCompletedOnboarding()
+      .then(setOnboardingComplete)
+      .catch(() => {
+        setError('Pengaturan awal belum dapat dibuka. Silakan coba lagi.');
+      })
+      .finally(() => setChecking(false));
   }, []);
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-        backgroundColor: colors.background,
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: 'PlusJakartaSans_700Bold',
-          fontSize: 28,
-          color: colors.primary,
-        }}
-      >
-        Sinau
-      </Text>
-      <Text
-        style={{
-          fontFamily: 'PlusJakartaSans_400Regular',
-          color: colors.textMuted,
-          marginBottom: 24,
-        }}
-      >
-        {BASE_URL}
-      </Text>
+  const retryOnboardingCheck = () => {
+    setChecking(true);
+    setError(null);
+    hasCompletedOnboarding()
+      .then(setOnboardingComplete)
+      .catch(() => {
+        setError('Pengaturan awal belum dapat dibuka. Silakan coba lagi.');
+      })
+      .finally(() => setChecking(false));
+  };
 
-      {status === 'loading' && <ActivityIndicator color={colors.primary} />}
-      {status === 'ok' && (
-        <Text
-          style={{ color: colors.success, fontFamily: 'PlusJakartaSans_600SemiBold' }}
-        >
-          Terhubung ke server
-        </Text>
-      )}
-      {status === 'fail' && (
-        <Text
-          style={{ color: colors.danger, fontFamily: 'PlusJakartaSans_600SemiBold' }}
-        >
-          Tidak bisa terhubung ke server
-        </Text>
-      )}
-
-      <Pressable
-        onPress={check}
+  if (checking || status === 'memuat') {
+    return (
+      <View
         style={{
-          marginTop: 24,
-          backgroundColor: colors.primary,
-          paddingVertical: 12,
-          paddingHorizontal: 24,
-          borderRadius: 12,
+          alignItems: 'center',
+          backgroundColor: colors.background,
+          flex: 1,
+          justifyContent: 'center',
         }}
       >
-        <Text style={{ color: '#fff', fontFamily: 'PlusJakartaSans_600SemiBold' }}>
-          Coba lagi
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <ScreenContainer centered>
+        <Text
+          accessibilityRole="alert"
+          style={{
+            color: colors.text,
+            fontFamily: 'PlusJakartaSans_400Regular',
+            lineHeight: 24,
+            marginBottom: 20,
+            textAlign: 'center',
+          }}
+        >
+          {error}
         </Text>
-      </Pressable>
-    </View>
-  );
+        <Button title="Coba lagi" onPress={retryOnboardingCheck} />
+      </ScreenContainer>
+    );
+  }
+
+  if (!onboardingComplete) return <Redirect href="/onboarding" />;
+  if (status === 'tamu') return <Redirect href="/login" />;
+  if (status === 'perlu_consent') return <Redirect href="/consent" />;
+  return <Redirect href="/home" />;
 }

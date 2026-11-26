@@ -1,4 +1,4 @@
-import { getToken, clearToken } from '../storage/token';
+import { getToken } from '../storage/token';
 
 // Alamat server Laravel. Diambil dari .env.local (lihat Langkah 5).
 export const BASE_URL =
@@ -24,6 +24,19 @@ type Options = {
   body?: unknown;
   auth?: boolean; // true = sertakan token login
 };
+
+type UnauthorizedHandler = () => void | Promise<void>;
+
+let unauthorizedHandler: UnauthorizedHandler | undefined;
+
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler
+): () => void {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = undefined;
+  };
+}
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const { method = 'GET', body, auth = true } = options;
@@ -63,18 +76,22 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (res.ok) return data as T;
 
   if (res.status === 401) {
-    await clearToken(); // token tidak valid atau sudah kedaluwarsa
-    throw new ApiError('Sesimu berakhir. Silakan masuk lagi.', 401);
+    // FR-L03: login memakai pesan umum dari server; 401 lain mengakhiri sesi.
+    if (path !== '/api/login') await unauthorizedHandler?.();
+    throw new ApiError(
+      data?.message ?? 'Sesi login Anda sudah berakhir. Silakan masuk kembali.',
+      401
+    );
   }
   if (res.status === 422) {
     throw new ApiError(
-      data?.message ?? 'Ada isian yang perlu diperbaiki.',
+      data?.message ?? 'Data yang dikirim belum lengkap atau belum valid.',
       422,
       data?.errors
     );
   }
   throw new ApiError(
-    data?.message ?? 'Terjadi kendala. Coba lagi sebentar.',
+    data?.message ?? 'Terjadi kendala. Silakan coba lagi sebentar.',
     res.status
   );
 }
