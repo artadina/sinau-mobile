@@ -25,7 +25,7 @@ export default function ModuleDetailScreen() {
     if (!moduleId) throw new Error('Modul tidak dapat ditemukan.');
     return getModuleDetail(moduleId);
   }, [moduleId]);
-  const { state, retry } = useApiData(load);
+  const { state, retry } = useApiData(load, { refreshOnFocus: true });
 
   if (state.status === 'loading') {
     return (
@@ -108,7 +108,11 @@ export default function ModuleDetailScreen() {
         }
         ListHeaderComponent={listHeader}
         renderItem={({ item }) => (
-          <UnitRow unit={item} locked={!preTestComplete} />
+          <UnitRow
+            unit={item}
+            moduleId={module.id}
+            locked={!preTestComplete}
+          />
         )}
         showsVerticalScrollIndicator={false}
       />

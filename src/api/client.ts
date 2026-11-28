@@ -7,15 +7,18 @@ export const BASE_URL =
 export class ApiError extends Error {
   status: number;
   fieldErrors?: Record<string, string[]>;
+  code?: string;
 
   constructor(
     message: string,
     status: number,
-    fieldErrors?: Record<string, string[]>
+    fieldErrors?: Record<string, string[]>,
+    code?: string
   ) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 }
 
@@ -80,18 +83,23 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     if (path !== '/api/login') await unauthorizedHandler?.();
     throw new ApiError(
       data?.message ?? 'Sesi login Anda sudah berakhir. Silakan masuk kembali.',
-      401
+      401,
+      undefined,
+      data?.code
     );
   }
   if (res.status === 422) {
     throw new ApiError(
       data?.message ?? 'Data yang dikirim belum lengkap atau belum valid.',
       422,
-      data?.errors
+      data?.errors,
+      data?.code
     );
   }
   throw new ApiError(
     data?.message ?? 'Terjadi kendala. Silakan coba lagi sebentar.',
-    res.status
+    res.status,
+    undefined,
+    data?.code
   );
 }

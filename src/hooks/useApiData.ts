@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { ApiError } from '../api/client';
 
 type ApiDataState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; errorCode?: string };
 
 function getErrorMessage(error: unknown) {
   if (error instanceof ApiError || error instanceof Error) {
@@ -13,13 +14,25 @@ function getErrorMessage(error: unknown) {
   return 'Terjadi kendala. Silakan coba lagi.';
 }
 
-export function useApiData<T>(load: () => Promise<T>) {
+export function useApiData<T>(
+  load: () => Promise<T>,
+  { refreshOnFocus = false }: { refreshOnFocus?: boolean } = {}
+) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<ApiDataState<T>>({ status: 'loading' });
+  const hasFocused = useRef(false);
   const retry = useCallback(() => {
     setState({ status: 'loading' });
     setAttempt((current) => current + 1);
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!refreshOnFocus) return;
+      if (hasFocused.current) retry();
+      else hasFocused.current = true;
+    }, [refreshOnFocus, retry])
+  );
 
   useEffect(() => {
     let active = true;
@@ -33,7 +46,13 @@ export function useApiData<T>(load: () => Promise<T>) {
         if (active) setState({ status: 'ready', data });
       })
       .catch((error: unknown) => {
-        if (active) setState({ status: 'error', message: getErrorMessage(error) });
+        if (active) {
+          setState({
+            status: 'error',
+            message: getErrorMessage(error),
+            errorCode: error instanceof ApiError ? error.code : undefined,
+          });
+        }
       });
 
     return () => {

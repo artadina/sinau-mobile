@@ -8,9 +8,11 @@ import { StatusBadge } from './StatusBadge';
 
 export function UnitRow({
   unit,
+  moduleId,
   locked,
 }: {
   unit: ModuleDetail['units'][number];
+  moduleId: number;
   locked: boolean;
 }) {
   return (
@@ -26,7 +28,12 @@ export function UnitRow({
       onPress={() =>
         router.push({
           pathname: '/units/[unitId]',
-          params: { unitId: String(unit.id), title: unit.title },
+          params: {
+            unitId: String(unit.id),
+            moduleId: String(moduleId),
+            fromModule: '1',
+            title: unit.title,
+          },
         })
       }
     >
