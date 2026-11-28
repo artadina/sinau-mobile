@@ -23,7 +23,7 @@ export default function HomeScreen() {
     const [home, modules] = await Promise.all([getHomeData(), getModules()]);
     return { home, modules };
   }, []);
-  const { state, retry } = useApiData(load);
+  const { state, retry } = useApiData(load, { refreshOnFocus: true });
 
   if (state.status === 'loading') {
     return (

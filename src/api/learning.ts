@@ -47,6 +47,27 @@ export type ModuleDetail = {
   }[];
 };
 
+export type LearningUnit = {
+  id: number;
+  module: { id: number; title: string };
+  title: string;
+  learning_objective: string | null;
+  duration: number | null;
+  reading_content: string;
+  video:
+    | { type: 'youtube'; video_id: string }
+    | { type: 'file'; url: string };
+  last_video_pos: number | null;
+  is_completed: boolean;
+};
+
+export type UnitCompletion = {
+  unit_id: number;
+  is_completed: true;
+  module_progress_percentage: number;
+  next_unit: { id: number; title: string } | null;
+};
+
 // FR-L08, FR-L09, FR-L14: gunakan hanya kontrak endpoint bagian B.
 export async function getHomeData() {
   const response = await api<ApiResponse<HomeData>>('/api/home');
@@ -63,4 +84,35 @@ export async function getModuleDetail(moduleId: string) {
     `/api/modules/${encodeURIComponent(moduleId)}`
   );
   return response.data;
+}
+
+// FR-L10, FR-L11, FR-L12; AC-15, AC-16, AC-18: materi dan posisi dari server.
+export async function getUnit(unitId: string) {
+  const response = await api<ApiResponse<LearningUnit>>(
+    `/api/units/${encodeURIComponent(unitId)}`
+  );
+  return response.data;
+}
+
+// AC-15: simpan detik terakhir; server tetap menentukan status progres.
+export async function updateUnitProgress(unitId: string, lastVideoPos: number) {
+  return api<{
+    message: string;
+    data: {
+      unit_id: number;
+      last_video_pos: number;
+      is_completed: boolean;
+    };
+  }>(`/api/units/${encodeURIComponent(unitId)}/progress`, {
+    method: 'PUT',
+    body: { last_video_pos: lastVideoPos },
+  });
+}
+
+// FR-L13, AC-17: completion idempoten dan unit berikutnya ditentukan server.
+export async function completeUnit(unitId: string) {
+  return api<{ message: string; data: UnitCompletion }>(
+    `/api/units/${encodeURIComponent(unitId)}/complete`,
+    { method: 'POST' }
+  );
 }

@@ -51,6 +51,7 @@ export function ContinueCard({
               pathname: '/units/[unitId]',
               params: {
                 unitId: String(continueLearning.unit_id),
+                moduleId: String(continueLearning.module_id),
                 title: continueLearning.unit_title,
               },
             })
