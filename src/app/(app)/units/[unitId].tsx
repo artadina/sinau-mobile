@@ -223,6 +223,28 @@ export default function UnitScreen() {
     });
   }, [completion, fromModule, goToModule, moduleId]);
 
+  const isUnitComplete =
+    state.status === 'ready' &&
+    (state.data.is_completed || completion !== null);
+
+  const openUnitQuiz = useCallback(() => {
+    if (!unitId) return;
+    router.push({
+      pathname: '/units/[unitId]/quiz',
+      params: {
+        unitId,
+        ...(moduleId ? { moduleId } : {}),
+        fromUnit: '1',
+        ...(fromModule ? { fromModule: '1' } : {}),
+        isCompleted: isUnitComplete ? '1' : '0',
+        ...(completion ? { nextUnitKnown: '1' } : {}),
+        ...(completion?.next_unit
+          ? { nextUnitId: String(completion.next_unit.id) }
+          : {}),
+      },
+    });
+  }, [completion, fromModule, isUnitComplete, moduleId, unitId]);
+
   if (state.status === 'loading') {
     return (
       <ScreenContainer centered>
@@ -364,7 +386,12 @@ export default function UnitScreen() {
             onPress={goToModule}
           />
         ) : null}
-        <Button title="Kuis unit — Segera hadir" disabled />
+        {/* FR-L28, FR-L30: latihan kuis tersedia tanpa menjadi syarat unit selesai. */}
+        <Button
+          title="Kerjakan kuis"
+          variant="secondary"
+          onPress={openUnitQuiz}
+        />
       </View>
     </ScreenContainer>
   );

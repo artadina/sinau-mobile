@@ -6,6 +6,10 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="modules/[moduleId]" />
       <Stack.Screen name="units/[unitId]" />
+      <Stack.Screen
+        name="units/[unitId]/quiz"
+        options={{ gestureEnabled: false }}
+      />
     </Stack>
   );
 }
