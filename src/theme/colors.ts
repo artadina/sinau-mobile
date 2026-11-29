@@ -17,4 +17,5 @@ export const colors = {
   warningSoft: '#fef3c7',
   danger: '#b91c1c',
   disabled: '#e2e8f0',
+  scrim: 'rgba(15, 23, 42, 0.55)',
 } as const;
