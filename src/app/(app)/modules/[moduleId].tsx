@@ -7,11 +7,10 @@ import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
 import { ScreenContainer } from '../../../components/ScreenContainer';
-import { StatusBadge } from '../../../components/StatusBadge';
+import { TestEntryCard } from '../../../components/TestEntryCard';
 import { UnitRow } from '../../../components/UnitRow';
 import { AppText } from '../../../components/AppText';
 import { useApiData } from '../../../hooks/useApiData';
-import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 
 export default function ModuleDetailScreen() {
@@ -47,9 +46,6 @@ export default function ModuleDetailScreen() {
   const preTestComplete =
     module.pre_test.status === 'selesai' ||
     module.pre_test.status === 'completed';
-  const unfinishedUnits = module.units.filter(
-    (unit) => unit.status !== 'selesai'
-  );
   const listHeader = (
     <View>
       <AppText variant="title" style={{ marginBottom: spacing.md }}>
@@ -61,32 +57,9 @@ export default function ModuleDetailScreen() {
         </AppText>
         <AppText variant="body">{module.learning_objectives}</AppText>
       </Card>
-      <Card>
-        <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-          Pre-test
-        </AppText>
-        <StatusBadge status={module.pre_test.status} />
-        {!preTestComplete ? (
-          <AppText
-            variant="body"
-            style={{ marginTop: spacing.sm, marginBottom: spacing.sm }}
-          >
-            Kerjakan pre-test dulu supaya materi terbuka.
-          </AppText>
-        ) : null}
-        <ButtonDisabled />
-      </Card>
-      <Card>
-        <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-          Post-test
-        </AppText>
-        <StatusBadge status={module.post_test.status} />
-        {module.post_test.status === 'terkunci' && unfinishedUnits.length > 0 ? (
-          <AppText variant="body" style={{ marginTop: spacing.sm }}>
-            Unit yang masih tersisa: {unfinishedUnits.map((unit) => unit.title).join(', ')}.
-          </AppText>
-        ) : null}
-      </Card>
+      {/* FR-L17, FR-L18, AC-19, AC-20, AC-27: the server determines test actions and lock reasons. */}
+      <TestEntryCard moduleId={String(module.id)} type="pre" />
+      <TestEntryCard moduleId={String(module.id)} type="post" />
       <AppText variant="heading" style={{ marginBottom: spacing.md }}>
         Daftar unit
       </AppText>
@@ -117,25 +90,5 @@ export default function ModuleDetailScreen() {
         showsVerticalScrollIndicator={false}
       />
     </ScreenContainer>
-  );
-}
-
-function ButtonDisabled() {
-  return (
-    <View
-      accessibilityRole="button"
-      accessibilityState={{ disabled: true }}
-      style={{
-        alignItems: 'center',
-        backgroundColor: colors.disabled,
-        borderRadius: spacing.buttonRadius,
-        justifyContent: 'center',
-        minHeight: spacing.buttonHeight,
-      }}
-    >
-      <AppText variant="button" style={{ color: colors.textMuted }}>
-        Segera hadir
-      </AppText>
-    </View>
   );
 }
