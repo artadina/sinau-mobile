@@ -13,15 +13,21 @@ function answerLabels(keys: string[], options: Record<string, string>) {
 }
 
 type ResultItemProps = {
-  item: TestResultItem;
+  item: Omit<TestResultItem, 'position'> & { position?: number };
+  incorrectLabel?: string;
 };
 
-export function ResultItem({ item }: ResultItemProps) {
+export function ResultItem({
+  item,
+  incorrectLabel = '× Bisa dipelajari lagi',
+}: ResultItemProps) {
   return (
     <Card>
-      <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
-        Soal {item.position}
-      </AppText>
+      {item.position !== undefined ? (
+        <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
+          Soal {item.position}
+        </AppText>
+      ) : null}
       <AppText variant="question" style={{ marginBottom: spacing.md }}>
         {item.question_text}
       </AppText>
@@ -32,7 +38,7 @@ export function ResultItem({ item }: ResultItemProps) {
           marginBottom: spacing.xs,
         }}
       >
-        {item.is_correct ? '✓ Benar' : '× Bisa dipelajari lagi'}
+        {item.is_correct ? '✓ Benar' : incorrectLabel}
       </AppText>
       <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
         Jawabanmu: {answerLabels(item.learner_answers, item.options)}
