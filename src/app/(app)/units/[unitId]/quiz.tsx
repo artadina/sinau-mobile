@@ -9,7 +9,6 @@ import {
   type UnitQuizQuestion,
   type UnitQuizResult,
 } from '../../../../api/unitQuiz';
-import { completeUnit } from '../../../../api/learning';
 import { AppText } from '../../../../components/AppText';
 import { Button } from '../../../../components/Button';
 import { ConfirmDialog } from '../../../../components/ConfirmDialog';
@@ -87,9 +86,6 @@ export default function UnitQuizScreen() {
   const [result, setResult] = useState<UnitQuizResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isCompleting, setIsCompleting] = useState(false);
-  const [isOpeningNext, setIsOpeningNext] = useState(false);
-  const [completionError, setCompletionError] = useState<string | null>(null);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const [showIncompleteDialog, setShowIncompleteDialog] = useState(false);
   const submitInProgress = useRef(false);
@@ -190,7 +186,6 @@ export default function UnitQuizScreen() {
     setCurrentIndex(0);
     setResult(null);
     setSubmitError(null);
-    setCompletionError(null);
     submitInProgress.current = false;
     retry();
   }, [retry]);
@@ -206,42 +201,20 @@ export default function UnitQuizScreen() {
     }
   }, [moduleId]);
 
-  const openNextUnit = useCallback(async () => {
-    if (!moduleId || !unitId) {
-      goToModule();
-      return;
-    }
-    let destinationId = nextUnitId;
-    if (!destinationId && !nextUnitKnown) {
-      setIsOpeningNext(true);
-      setCompletionError(null);
-      try {
-        const response = await completeUnit(unitId);
-        destinationId = response.data.next_unit
-          ? String(response.data.next_unit.id)
-          : undefined;
-      } catch {
-        setCompletionError(
-          'Belum bisa membuka unit berikutnya. Coba lagi saat koneksi lebih baik.'
-        );
-        return;
-      } finally {
-        setIsOpeningNext(false);
-      }
-    }
-    if (!destinationId) {
+  const openNextUnit = useCallback(() => {
+    if (!moduleId || !nextUnitId) {
       goToModule();
       return;
     }
     router.replace({
       pathname: '/units/[unitId]',
       params: {
-        unitId: destinationId,
+        unitId: nextUnitId,
         moduleId,
         ...(fromModule ? { fromModule: '1' } : {}),
       },
     });
-  }, [fromModule, goToModule, moduleId, nextUnitId, nextUnitKnown, unitId]);
+  }, [fromModule, goToModule, moduleId, nextUnitId]);
 
   const returnToMaterial = useCallback(() => {
     if (!unitId) {
@@ -257,33 +230,6 @@ export default function UnitQuizScreen() {
       },
     });
   }, [fromModule, goToModule, moduleId, unitId]);
-
-  const markUnitComplete = useCallback(async () => {
-    if (!unitId || isCompleting) return;
-    setIsCompleting(true);
-    setCompletionError(null);
-    try {
-      const response = await completeUnit(unitId);
-      if (response.data.next_unit && moduleId) {
-        router.replace({
-          pathname: '/units/[unitId]',
-          params: {
-            unitId: String(response.data.next_unit.id),
-            moduleId,
-            ...(fromModule ? { fromModule: '1' } : {}),
-          },
-        });
-      } else {
-        goToModule();
-      }
-    } catch {
-      setCompletionError(
-        'Unit belum berhasil ditandai selesai. Coba lagi saat koneksi lebih baik.'
-      );
-    } finally {
-      setIsCompleting(false);
-    }
-  }, [fromModule, goToModule, isCompleting, moduleId, unitId]);
 
   if (state.status === 'loading') {
     return (
@@ -371,24 +317,16 @@ export default function UnitQuizScreen() {
                     ? 'Unit berikutnya'
                     : 'Kembali ke modul'
                 }
-                loading={isOpeningNext}
                 onPress={openNextUnit}
               />
             ) : (
-              <Button
-                title="Tandai selesai"
-                loading={isCompleting}
-                onPress={() => void markUnitComplete()}
-              />
+              <>
+                <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
+                  Kembali ke materi untuk menandai unit selesai.
+                </AppText>
+                <Button title="Tandai selesai" onPress={returnToMaterial} />
+              </>
             )}
-            {completionError ? (
-              <AppText
-                accessibilityRole="alert"
-                style={{ color: colors.danger, marginBottom: spacing.sm }}
-              >
-                {completionError}
-              </AppText>
-            ) : null}
             <Button
               title="Ulangi kuis"
               variant="secondary"
