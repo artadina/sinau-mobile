@@ -23,6 +23,7 @@ import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
 import { Button } from '../../../../../components/Button';
 import { ConfirmDialog } from '../../../../../components/ConfirmDialog';
+import { CelebrationCard } from '../../../../../components/HistoryComponents';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { LoadingState } from '../../../../../components/LoadingState';
 import { QuestionOption } from '../../../../../components/QuestionOption';
@@ -422,8 +423,12 @@ export default function TestScreen() {
   }, [startAttempt]);
 
   const openHistory = useCallback(() => {
-    router.push('/(app)/(tabs)/history');
-  }, []);
+    if (!moduleId) return;
+    router.push({
+      pathname: '/history/[moduleId]',
+      params: { moduleId },
+    });
+  }, [moduleId]);
 
   if (state.status === 'loading' && !activeAttempt && !finishedResult) {
     return (
@@ -458,6 +463,10 @@ export default function TestScreen() {
       ? state.data.result
       : null);
   if (result) {
+    // AC-28: perayaan hanya untuk lencana baru dari respons finish post-test.
+    const newBadge =
+      finishedResult?.type === 'post' ? finishedResult.badge : null;
+
     return (
       <ScreenContainer>
         <AppText variant="title" style={{ marginBottom: spacing.sm }}>
@@ -469,10 +478,13 @@ export default function TestScreen() {
         <AppText variant="body" style={{ marginBottom: spacing.lg }}>
           {result.appreciation}
         </AppText>
+        {newBadge ? <CelebrationCard badge={newBadge} /> : null}
         {result.results.map((item) => (
           <ResultItem key={item.question_id} item={item} />
         ))}
-        {result.type === 'pre' ? (
+        {newBadge ? (
+          <Button title="Lihat riwayat" onPress={openHistory} />
+        ) : result.type === 'pre' ? (
           <>
             <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
               Materi sudah terbuka. Mulai belajar unit pertama.
@@ -484,11 +496,18 @@ export default function TestScreen() {
             />
           </>
         ) : (
-          <Button
-            title="Ulangi post-test"
-            variant="secondary"
-            onPress={repeatPostTest}
-          />
+          <>
+            <Button
+              title="Ulangi post-test"
+              variant="secondary"
+              onPress={repeatPostTest}
+            />
+            <Button
+              title="Lihat riwayat"
+              variant="secondary"
+              onPress={openHistory}
+            />
+          </>
         )}
         {moduleRefreshError ? (
           <AppText
@@ -505,16 +524,20 @@ export default function TestScreen() {
             onPress={() => void refreshModuleAfterFinish()}
           />
         ) : null}
-        <Button
-          title="Lihat riwayat"
-          variant="secondary"
-          onPress={openHistory}
-        />
-        <Button
-          title="Kembali ke modul"
-          variant="secondary"
-          onPress={leaveToModule}
-        />
+        {!newBadge && result.type === 'pre' ? (
+          <>
+            <Button
+              title="Lihat riwayat"
+              variant="secondary"
+              onPress={openHistory}
+            />
+            <Button
+              title="Kembali ke modul"
+              variant="secondary"
+              onPress={leaveToModule}
+            />
+          </>
+        ) : null}
       </ScreenContainer>
     );
   }
