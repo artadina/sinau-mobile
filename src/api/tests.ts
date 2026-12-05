@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { Badge } from './history';
 
 export type TestType = 'pre' | 'post';
 export type TestInfoStatus =
@@ -60,6 +61,7 @@ export type TestResult = {
   score: number;
   appreciation: string;
   results: TestResultItem[];
+  badge: Badge | null;
 };
 
 type ApiResponse<T> = {
@@ -101,7 +103,7 @@ export async function saveTestAnswers(
   });
 }
 
-// FR-L20, FR-L21, AC-22, AC-28: score and answer keys are supplied by the server.
+// FR-L20, FR-L21, AC-22, AC-28: score, answer keys, and badge come from the server.
 export async function finishTest(attemptId: number) {
   return api<{ message: string; data: TestResult }>(
     `/api/test-attempts/${encodeURIComponent(String(attemptId))}/finish`,
