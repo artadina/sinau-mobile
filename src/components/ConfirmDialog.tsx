@@ -9,9 +9,9 @@ type ConfirmDialogProps = {
   title: string;
   message: string;
   primaryLabel: string;
-  secondaryLabel: string;
+  secondaryLabel?: string;
   onPrimary: () => void;
-  onSecondary: () => void;
+  onSecondary?: () => void;
 };
 
 export function ConfirmDialog({
@@ -53,11 +53,13 @@ export function ConfirmDialog({
             {message}
           </AppText>
           <Button title={primaryLabel} onPress={onPrimary} />
-          <Button
-            title={secondaryLabel}
-            variant="secondary"
-            onPress={onSecondary}
-          />
+          {secondaryLabel && onSecondary ? (
+            <Button
+              title={secondaryLabel}
+              variant="secondary"
+              onPress={onSecondary}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

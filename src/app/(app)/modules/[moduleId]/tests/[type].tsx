@@ -23,7 +23,6 @@ import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
 import { Button } from '../../../../../components/Button';
 import { ConfirmDialog } from '../../../../../components/ConfirmDialog';
-import { CelebrationCard } from '../../../../../components/HistoryComponents';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { LoadingState } from '../../../../../components/LoadingState';
 import { QuestionOption } from '../../../../../components/QuestionOption';
@@ -111,6 +110,7 @@ export default function TestScreen() {
   );
   const [isStarting, setIsStarting] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
+  const [showCompletionDialog, setShowCompletionDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const [showIncompleteDialog, setShowIncompleteDialog] = useState(false);
   const [moduleRefreshError, setModuleRefreshError] = useState<string | null>(
@@ -347,6 +347,10 @@ export default function TestScreen() {
       }
       const response = await finishTest(attemptId);
       setFinishedResult(response.data);
+      // FR-L21, FR-L27, AC-28: tampilkan ucapan hanya untuk lencana baru dari server.
+      if (response.data.type === 'post' && response.data.badge) {
+        setShowCompletionDialog(true);
+      }
       setActiveAttempt(null);
       await refreshModuleAfterFinish();
     } catch {
@@ -469,6 +473,15 @@ export default function TestScreen() {
 
     return (
       <ScreenContainer>
+        {newBadge ? (
+          <ConfirmDialog
+            visible={showCompletionDialog}
+            title="Selamat!"
+            message={`Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana baru.`}
+            primaryLabel="Lihat hasil"
+            onPrimary={() => setShowCompletionDialog(false)}
+          />
+        ) : null}
         <AppText variant="title" style={{ marginBottom: spacing.sm }}>
           Hasil {result.type === 'pre' ? 'pre-test' : 'post-test'}
         </AppText>
@@ -478,7 +491,6 @@ export default function TestScreen() {
         <AppText variant="body" style={{ marginBottom: spacing.lg }}>
           {result.appreciation}
         </AppText>
-        {newBadge ? <CelebrationCard badge={newBadge} /> : null}
         {result.results.map((item) => (
           <ResultItem key={item.question_id} item={item} />
         ))}
