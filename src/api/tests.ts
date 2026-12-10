@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { Badge } from './history';
+import { parseCertificatePair, type CertificatePair } from '../utils/certificates';
 
 export type TestType = 'pre' | 'post';
 export type TestInfoStatus =
@@ -62,6 +63,7 @@ export type TestResult = {
   appreciation: string;
   results: TestResultItem[];
   badge: Badge | null;
+  certificates?: CertificatePair | null;
 };
 
 type ApiResponse<T> = {
@@ -105,10 +107,17 @@ export async function saveTestAnswers(
 
 // FR-L20, FR-L21, AC-22, AC-28: score, answer keys, and badge come from the server.
 export async function finishTest(attemptId: number) {
-  return api<{ message: string; data: TestResult }>(
+  const response = await api<{ message: string; data: TestResult }>(
     `/api/test-attempts/${encodeURIComponent(String(attemptId))}/finish`,
     { method: 'POST' }
   );
+  return {
+    ...response,
+    data: {
+      ...response.data,
+      certificates: parseCertificatePair(response.data.certificates),
+    },
+  };
 }
 
 export async function getTestResult(attemptId: number) {

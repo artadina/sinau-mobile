@@ -1,0 +1,840 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  View,
+} from 'react-native';
+import { router } from 'expo-router';
+import {
+  createForumReply,
+  createForumTopic,
+  getForumTopic,
+  getForumTopics,
+  reportForumPost,
+  type ForumPost,
+  type ForumTopic,
+} from '../api/forum';
+import { ApiError } from '../api/client';
+import { useAuth } from '../auth/AuthProvider';
+import type { ModuleDetail } from '../api/learning';
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { Card } from './Card';
+import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
+import { LoadingState } from './LoadingState';
+import { TextField } from './TextField';
+import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
+import {
+  canReportForumPost,
+  forumPageHasMore,
+  getForumAccessMode,
+} from '../utils/forum';
+
+const PAGE_SIZE = 15;
+
+type Props = {
+  moduleId: number;
+  moduleTitle: string;
+  units: ModuleDetail['units'];
+  preTestComplete: boolean;
+  archived: boolean;
+};
+
+function messageForForumError(error: unknown) {
+  if (error instanceof ApiError && error.status === 429) {
+    return 'Kamu terlalu sering mengirim. Tunggu sebentar lalu coba lagi.';
+  }
+  if (error instanceof Error) return error.message;
+  return 'Terjadi kendala. Silakan coba lagi.';
+}
+
+function isForumLocked(error: unknown) {
+  return error instanceof ApiError && error.code === 'forum_locked';
+}
+
+function formatCreatedAt(value?: string) {
+  if (!value) return 'Waktu tidak tersedia';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
+function AuthorLine({ post }: { post: ForumPost }) {
+  return (
+    <View style={{ marginBottom: spacing.xs }}>
+      <AppText variant="bodyStrong">
+        {post.author?.name ?? 'Pengguna'}
+        {post.author?.is_teacher ? ' · Pengajar' : ''}
+      </AppText>
+      <AppText variant="caption">{formatCreatedAt(post.created_at)}</AppText>
+    </View>
+  );
+}
+
+function ReportButton({
+  post,
+  userId,
+  reported,
+  onPress,
+}: {
+  post: ForumPost;
+  userId: number | undefined;
+  reported: boolean;
+  onPress: () => void;
+}) {
+  if (!canReportForumPost(post, userId) && !reported) return null;
+  return (
+    <Button
+      title={reported ? 'Sudah dilaporkan' : 'Laporkan'}
+      variant="text"
+      disabled={reported}
+      onPress={onPress}
+    />
+  );
+}
+
+export function ModuleForum({
+  moduleId,
+  moduleTitle,
+  units,
+  preTestComplete,
+  archived,
+}: Props) {
+  const { user } = useAuth();
+  const [topics, setTopics] = useState<ForumPost[]>([]);
+  const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading'
+  );
+  const [listError, setListError] = useState('');
+  const [topicPage, setTopicPage] = useState(1);
+  const [topicHasMore, setTopicHasMore] = useState(false);
+  const [loadingMoreTopics, setLoadingMoreTopics] = useState(false);
+  const topicPaging = useRef(false);
+  const [forumLocked, setForumLocked] = useState(false);
+
+  const [activeTopicId, setActiveTopicId] = useState<number | null>(null);
+  const [activeTopic, setActiveTopic] = useState<ForumTopic | null>(null);
+  const [replies, setReplies] = useState<ForumPost[]>([]);
+  const [replyPage, setReplyPage] = useState(1);
+  const [replyHasMore, setReplyHasMore] = useState(false);
+  const [loadingMoreReplies, setLoadingMoreReplies] = useState(false);
+  const replyPaging = useRef(false);
+  const [threadStatus, setThreadStatus] = useState<
+    'loading' | 'ready' | 'error'
+  >('loading');
+  const [threadError, setThreadError] = useState('');
+
+  const [showTopicForm, setShowTopicForm] = useState(false);
+  const [topicContent, setTopicContent] = useState('');
+  const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
+  const [isCreatingTopic, setIsCreatingTopic] = useState(false);
+  const [topicFormError, setTopicFormError] = useState('');
+  const [replyContent, setReplyContent] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [replyError, setReplyError] = useState('');
+
+  const [reportedPostIds, setReportedPostIds] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [reportTarget, setReportTarget] = useState<ForumPost | null>(null);
+  const [reportReason, setReportReason] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
+  const [reportError, setReportError] = useState('');
+
+  const loadTopics = useCallback(async () => {
+    if (!preTestComplete) return;
+    setListStatus('loading');
+    setListError('');
+    setForumLocked(false);
+    try {
+      const page = await getForumTopics(moduleId, 1, PAGE_SIZE);
+      setTopics(page.data);
+      setTopicPage(1);
+      setTopicHasMore(forumPageHasMore(page, 1));
+      setListStatus('ready');
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        setListStatus('ready');
+        return;
+      }
+      setListError(messageForForumError(error));
+      setListStatus('error');
+    }
+  }, [moduleId, preTestComplete]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadTopics);
+  }, [loadTopics]);
+
+  const loadMoreTopics = useCallback(async () => {
+    if (!topicHasMore || topicPaging.current || listStatus !== 'ready') return;
+    topicPaging.current = true;
+    setLoadingMoreTopics(true);
+    const nextPage = topicPage + 1;
+    try {
+      const page = await getForumTopics(moduleId, nextPage, PAGE_SIZE);
+      setTopics((current) => [...current, ...page.data]);
+      setTopicPage(nextPage);
+      setTopicHasMore(forumPageHasMore(page, nextPage));
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        return;
+      }
+      setListError(messageForForumError(error));
+    } finally {
+      topicPaging.current = false;
+      setLoadingMoreTopics(false);
+    }
+  }, [listStatus, moduleId, topicHasMore, topicPage]);
+
+  const openTopic = useCallback(async (postId: number) => {
+    setActiveTopicId(postId);
+    setActiveTopic(null);
+    setReplies([]);
+    setReplyPage(1);
+    setThreadStatus('loading');
+    setThreadError('');
+    try {
+      const topic = await getForumTopic(postId, 1, PAGE_SIZE);
+      setActiveTopic(topic);
+      setReplies(topic.replies.data);
+      setReplyHasMore(forumPageHasMore(topic.replies, 1));
+      setThreadStatus('ready');
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        setActiveTopicId(null);
+        return;
+      }
+      setThreadError(messageForForumError(error));
+      setThreadStatus('error');
+    }
+  }, []);
+
+  const loadMoreReplies = useCallback(async () => {
+    if (
+      activeTopicId === null ||
+      !replyHasMore ||
+      replyPaging.current ||
+      threadStatus !== 'ready'
+    ) {
+      return;
+    }
+    replyPaging.current = true;
+    setLoadingMoreReplies(true);
+    const nextPage = replyPage + 1;
+    try {
+      const topic = await getForumTopic(activeTopicId, nextPage, PAGE_SIZE);
+      setReplies((current) => [...current, ...topic.replies.data]);
+      setActiveTopic(topic);
+      setReplyPage(nextPage);
+      setReplyHasMore(forumPageHasMore(topic.replies, nextPage));
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        return;
+      }
+      setThreadError(messageForForumError(error));
+    } finally {
+      replyPaging.current = false;
+      setLoadingMoreReplies(false);
+    }
+  }, [activeTopicId, replyHasMore, replyPage, threadStatus]);
+
+  const submitTopic = useCallback(async () => {
+    const content = topicContent.trim();
+    if (!content) {
+      setTopicFormError('Tulis pertanyaan atau topik terlebih dahulu.');
+      return;
+    }
+    setIsCreatingTopic(true);
+    setTopicFormError('');
+    try {
+      await createForumTopic(moduleId, {
+        content,
+        ...(selectedUnitId === null ? {} : { unit_id: selectedUnitId }),
+      });
+      setShowTopicForm(false);
+      setTopicContent('');
+      setSelectedUnitId(null);
+      await loadTopics();
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        return;
+      }
+      setTopicFormError(messageForForumError(error));
+    } finally {
+      setIsCreatingTopic(false);
+    }
+  }, [loadTopics, moduleId, selectedUnitId, topicContent]);
+
+  const submitReply = useCallback(async () => {
+    if (activeTopicId === null) return;
+    const content = replyContent.trim();
+    if (!content) {
+      setReplyError('Tulis balasan terlebih dahulu.');
+      return;
+    }
+    setIsSendingReply(true);
+    setReplyError('');
+    try {
+      const response = await createForumReply(activeTopicId, content);
+      setReplies((current) => [...current, response.data]);
+      setActiveTopic((current) =>
+        current
+          ? {
+              ...current,
+              reply_count: (current.reply_count ?? 0) + 1,
+            }
+          : current
+      );
+      setReplyContent('');
+    } catch (error) {
+      if (isForumLocked(error)) {
+        setForumLocked(true);
+        return;
+      }
+      setReplyError(messageForForumError(error));
+    } finally {
+      setIsSendingReply(false);
+    }
+  }, [activeTopicId, replyContent]);
+
+  const submitReport = useCallback(async () => {
+    if (!reportTarget) return;
+    const reason = reportReason.trim();
+    if (!reason) {
+      setReportError('Tuliskan alasan laporan terlebih dahulu.');
+      return;
+    }
+    setIsReporting(true);
+    setReportError('');
+    try {
+      await reportForumPost(reportTarget.id, reason);
+      setReportedPostIds((current) => new Set(current).add(reportTarget.id));
+      setReportTarget(null);
+      setReportReason('');
+      Alert.alert('Laporan terkirim', 'Terima kasih sudah membantu menjaga forum.');
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 422 &&
+        /sudah (tercatat|dilaporkan)/i.test(error.message)
+      ) {
+        setReportedPostIds((current) => new Set(current).add(reportTarget.id));
+        setReportTarget(null);
+        setReportReason('');
+        Alert.alert('Laporan sudah tercatat', error.message);
+      } else {
+        setReportError(messageForForumError(error));
+      }
+    } finally {
+      setIsReporting(false);
+    }
+  }, [reportReason, reportTarget]);
+
+  const openPreTest = useCallback(() => {
+    router.push({
+      pathname: '/modules/[moduleId]/tests/[type]',
+      params: { moduleId: String(moduleId), type: 'pre' },
+    });
+  }, [moduleId]);
+
+  const accessMode = getForumAccessMode({
+    preTestComplete,
+    archived,
+    serverLocked: forumLocked,
+  });
+
+  if (accessMode === 'locked') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
+        <EmptyState
+          title="Forum masih terkunci"
+          description="Kerjakan pre-test sampai selesai untuk membuka forum modul ini."
+        />
+        <Button title="Kerjakan pre-test" onPress={openPreTest} />
+      </View>
+    );
+  }
+
+  const beginReport = (post: ForumPost) => {
+    setReportTarget(post);
+    setReportReason('');
+    setReportError('');
+  };
+
+  const renderPostCard = (post: ForumPost, isTopic: boolean) => {
+    const reported = reportedPostIds.has(post.id);
+    return (
+      <Card>
+        <AuthorLine post={post} />
+        <AppText variant="body" style={{ marginBottom: spacing.xs }}>
+          {isTopic ? post.content_preview ?? post.content : post.content}
+        </AppText>
+        {post.unit?.title ? (
+          <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
+            Unit: {post.unit.title}
+          </AppText>
+        ) : null}
+        {isTopic ? (
+          <>
+            <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
+              {post.reply_count ?? 0} balasan
+            </AppText>
+            <Button
+              title="Buka percakapan"
+              variant="secondary"
+              onPress={() => void openTopic(post.id)}
+            />
+          </>
+        ) : null}
+        <ReportButton
+          post={post}
+          userId={user?.id}
+          reported={reported}
+          onPress={() => beginReport(post)}
+        />
+      </Card>
+    );
+  };
+
+  if (activeTopicId !== null) {
+    if (threadStatus === 'loading') {
+      return <LoadingState message="Memuat percakapan..." />;
+    }
+    if (threadStatus === 'error') {
+      return (
+        <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
+          <ErrorState
+            message={threadError}
+            onRetry={() => void openTopic(activeTopicId)}
+          />
+          <Button
+            title="Kembali ke forum"
+            variant="secondary"
+            onPress={() => setActiveTopicId(null)}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <>
+        <FlatList
+          contentContainerStyle={{ paddingBottom: spacing.md }}
+          data={replies}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
+          ListEmptyComponent={
+            <EmptyState
+              title="Belum ada balasan"
+              description="Jadilah orang pertama yang membantu menjawab."
+            />
+          }
+          ListFooterComponent={
+            <View>
+              {loadingMoreReplies ? (
+                <LoadingState message="Memuat balasan..." />
+              ) : null}
+              {threadError ? (
+                <AppText accessibilityRole="alert" style={{ color: colors.danger }}>
+                  {threadError}
+                </AppText>
+              ) : null}
+              {activeTopic && accessMode === 'open' ? (
+                <View style={{ marginTop: spacing.md }}>
+                  <TextField
+                    label="Balasan"
+                    multiline
+                    maxLength={1000}
+                    numberOfLines={4}
+                    placeholder="Tulis balasan dengan bahasa yang sopan"
+                    value={replyContent}
+                    onChangeText={setReplyContent}
+                  />
+                  {replyError ? (
+                    <AppText
+                      accessibilityRole="alert"
+                      style={{ color: colors.danger, marginBottom: spacing.xs }}
+                    >
+                      {replyError}
+                    </AppText>
+                  ) : null}
+                  <Button
+                    title="Kirim balasan"
+                    loading={isSendingReply}
+                    disabled={replyContent.trim().length === 0}
+                    onPress={() => void submitReply()}
+                  />
+                </View>
+              ) : accessMode === 'read-only' ? (
+                <AppText variant="body" style={{ marginTop: spacing.md }}>
+                  Modul diarsipkan. Forum hanya bisa dibaca.
+                </AppText>
+              ) : null}
+              {replyHasMore ? (
+                <Button
+                  title="Muat balasan berikutnya"
+                  variant="secondary"
+                  loading={loadingMoreReplies}
+                  onPress={() => void loadMoreReplies()}
+                />
+              ) : null}
+            </View>
+          }
+          ListHeaderComponent={
+            <View>
+              <Button
+                title="Kembali ke forum"
+                variant="text"
+                onPress={() => setActiveTopicId(null)}
+              />
+              {accessMode === 'read-only' ? (
+                <Card>
+                  <AppText variant="body">
+                    Modul diarsipkan. Forum hanya bisa dibaca.
+                  </AppText>
+                </Card>
+              ) : null}
+              {activeTopic ? (
+                <Card>
+                  <AuthorLine post={activeTopic} />
+                  <AppText variant="body">
+                    {activeTopic.content}
+                  </AppText>
+                  {activeTopic.unit?.title ? (
+                    <AppText
+                      variant="caption"
+                      style={{ marginTop: spacing.xs }}
+                    >
+                      Unit: {activeTopic.unit.title}
+                    </AppText>
+                  ) : null}
+                  <ReportButton
+                    post={activeTopic}
+                    userId={user?.id}
+                    reported={reportedPostIds.has(activeTopic.id)}
+                    onPress={() => beginReport(activeTopic)}
+                  />
+                </Card>
+              ) : null}
+              <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+                Balasan
+              </AppText>
+            </View>
+          }
+          onEndReached={() => void loadMoreReplies()}
+          onEndReachedThreshold={0.4}
+          renderItem={({ item }) => renderPostCard(item, false)}
+          showsVerticalScrollIndicator={false}
+        />
+        <ReportDialog
+          visible={reportTarget !== null}
+          reason={reportReason}
+          error={reportError}
+          loading={isReporting}
+          onReasonChange={setReportReason}
+          onClose={() => setReportTarget(null)}
+          onSubmit={() => void submitReport()}
+        />
+      </>
+    );
+  }
+
+  if (listStatus === 'loading') {
+    return <LoadingState message="Memuat forum..." />;
+  }
+  if (listStatus === 'error') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
+        <ErrorState message={listError} onRetry={() => void loadTopics()} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <FlatList
+        contentContainerStyle={{ paddingBottom: spacing.md }}
+        data={topics}
+        keyExtractor={(item, index) => `${item.id}-${index}`}
+        ListEmptyComponent={
+          <EmptyState
+            title="Belum ada topik"
+            description="Mulai diskusi dengan mengajukan pertanyaan tentang modul ini."
+          />
+        }
+        ListFooterComponent={
+          <View>
+            {loadingMoreTopics ? (
+              <LoadingState message="Memuat topik..." />
+            ) : null}
+            {listError ? (
+              <AppText accessibilityRole="alert" style={{ color: colors.danger }}>
+                {listError}
+              </AppText>
+            ) : null}
+            {topicHasMore ? (
+              <Button
+                title="Muat topik berikutnya"
+                variant="secondary"
+                loading={loadingMoreTopics}
+                onPress={() => void loadMoreTopics()}
+              />
+            ) : null}
+          </View>
+        }
+        ListHeaderComponent={
+          <View>
+            <AppText variant="title" style={{ marginBottom: spacing.md }}>
+              {moduleTitle}
+            </AppText>
+            <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+              Diskusi modul
+            </AppText>
+            {accessMode === 'read-only' ? (
+              <Card>
+                <AppText variant="body">
+                  Modul diarsipkan. Forum hanya bisa dibaca dan topik baru tidak dapat dibuat.
+                </AppText>
+              </Card>
+            ) : (
+              <Button
+                title="Buat topik"
+                onPress={() => {
+                  setTopicFormError('');
+                  setShowTopicForm(true);
+                }}
+              />
+            )}
+          </View>
+        }
+        onEndReached={() => void loadMoreTopics()}
+        onEndReachedThreshold={0.4}
+        renderItem={({ item }) => renderPostCard(item, true)}
+        showsVerticalScrollIndicator={false}
+      />
+      <TopicDialog
+        visible={showTopicForm}
+        units={units}
+        content={topicContent}
+        selectedUnitId={selectedUnitId}
+        error={topicFormError}
+        loading={isCreatingTopic}
+        onContentChange={setTopicContent}
+        onUnitChange={setSelectedUnitId}
+        onClose={() => setShowTopicForm(false)}
+        onSubmit={() => void submitTopic()}
+      />
+      <ReportDialog
+        visible={reportTarget !== null}
+        reason={reportReason}
+        error={reportError}
+        loading={isReporting}
+        onReasonChange={setReportReason}
+        onClose={() => setReportTarget(null)}
+        onSubmit={() => void submitReport()}
+      />
+    </>
+  );
+}
+
+function TopicDialog({
+  visible,
+  units,
+  content,
+  selectedUnitId,
+  error,
+  loading,
+  onContentChange,
+  onUnitChange,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  units: ModuleDetail['units'];
+  content: string;
+  selectedUnitId: number | null;
+  error: string;
+  loading: boolean;
+  onContentChange: (value: string) => void;
+  onUnitChange: (value: number | null) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <Modal
+      animationType="fade"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
+      <View
+        accessibilityViewIsModal
+        style={{
+          backgroundColor: colors.scrim,
+          flex: 1,
+          justifyContent: 'center',
+          padding: spacing.xl,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: spacing.cardRadius,
+            maxHeight: '90%',
+            padding: spacing.lg,
+          }}
+        >
+          <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+            Buat topik
+          </AppText>
+          <TextField
+            label="Pertanyaan atau topik"
+            multiline
+            maxLength={1000}
+            numberOfLines={4}
+            placeholder="Tulis pertanyaan tentang materi"
+            value={content}
+            onChangeText={onContentChange}
+          />
+          <AppText variant="bodyStrong" style={{ marginBottom: spacing.xs }}>
+            Tautkan ke unit (opsional)
+          </AppText>
+          <View style={{ maxHeight: spacing.xxxl * 3 }}>
+            <FlatList
+              data={units}
+              keyExtractor={(unit) => String(unit.id)}
+              ListHeaderComponent={
+                <Button
+                  title={
+                    selectedUnitId === null
+                      ? '✓ Tidak ditautkan'
+                      : 'Tidak ditautkan'
+                  }
+                  variant="secondary"
+                  onPress={() => onUnitChange(null)}
+                />
+              }
+              renderItem={({ item }) => (
+                <Button
+                  title={`${selectedUnitId === item.id ? '✓ ' : ''}${item.title}`}
+                  variant="secondary"
+                  onPress={() => onUnitChange(item.id)}
+                />
+              )}
+              showsVerticalScrollIndicator={false}
+            />
+          </View>
+          {error ? (
+            <AppText
+              accessibilityRole="alert"
+              style={{ color: colors.danger, marginBottom: spacing.xs }}
+            >
+              {error}
+            </AppText>
+          ) : null}
+          <Button
+            title="Kirim topik"
+            loading={loading}
+            disabled={content.trim().length === 0}
+            onPress={onSubmit}
+          />
+          <Button
+            title="Batal"
+            variant="secondary"
+            disabled={loading}
+            onPress={onClose}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function ReportDialog({
+  visible,
+  reason,
+  error,
+  loading,
+  onReasonChange,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  reason: string;
+  error: string;
+  loading: boolean;
+  onReasonChange: (value: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <Modal
+      animationType="fade"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
+      <View
+        accessibilityViewIsModal
+        style={{
+          backgroundColor: colors.scrim,
+          flex: 1,
+          justifyContent: 'center',
+          padding: spacing.xl,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: spacing.cardRadius,
+            padding: spacing.lg,
+          }}
+        >
+          <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+            Laporkan posting
+          </AppText>
+          <TextField
+            label="Alasan laporan"
+            multiline
+            maxLength={1000}
+            numberOfLines={4}
+            placeholder="Jelaskan alasanmu"
+            value={reason}
+            onChangeText={onReasonChange}
+          />
+          {error ? (
+            <AppText
+              accessibilityRole="alert"
+              style={{ color: colors.danger, marginBottom: spacing.xs }}
+            >
+              {error}
+            </AppText>
+          ) : null}
+          <Button
+            title="Kirim laporan"
+            loading={loading}
+            disabled={reason.trim().length === 0}
+            onPress={onSubmit}
+          />
+          <Button
+            title="Batal"
+            variant="secondary"
+            disabled={loading}
+            onPress={onClose}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+}

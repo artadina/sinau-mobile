@@ -26,6 +26,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon md="history" sf="clock.arrow.circlepath" />
         <NativeTabs.Trigger.Label>Riwayat</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="achievements" accessibilityLabel="Pencapaian">
+        <NativeTabs.Trigger.Icon md="emoji_events" sf="rosette" />
+        <NativeTabs.Trigger.Label>Pencapaian</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile" accessibilityLabel="Profil">
         <NativeTabs.Trigger.Icon md="person" sf="person.fill" />
         <NativeTabs.Trigger.Label>Profil</NativeTabs.Trigger.Label>

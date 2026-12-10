@@ -1,4 +1,5 @@
-import { api } from './client';
+import { api, apiDownloadFile } from './client';
+import type { Directory, DownloadProgress } from 'expo-file-system';
 
 type ApiResponse<T> = {
   data: T;
@@ -12,10 +13,26 @@ export type ModuleSummary = {
   active_unit_count: number;
   estimated_duration: number;
   progress_percentage: number;
+  progress: ModuleProgressPosition;
 };
 
 export type UnitProgressStatus = 'belum' | 'sedang' | 'selesai';
 export type TestStatus = UnitProgressStatus | 'terkunci';
+
+export type ModuleProgressPosition = {
+  completed_steps: number;
+  total_steps: number;
+  position_label: string;
+};
+
+export type ModuleStep = {
+  id?: number | string;
+  title?: string;
+  label?: string;
+  type?: string;
+  status?: UnitProgressStatus;
+  locked?: boolean;
+};
 
 export type HomeData = {
   continue_learning: {
@@ -31,8 +48,11 @@ export type ModuleDetail = {
   id: number;
   title: string;
   description: string;
+  status?: string;
   learning_objectives: string;
   progress_percentage: number;
+  progress?: ModuleProgressPosition;
+  steps?: ModuleStep[];
   pre_test: {
     status: UnitProgressStatus | 'completed';
   };
@@ -54,6 +74,10 @@ export type LearningUnit = {
   learning_objective: string | null;
   duration: number | null;
   reading_content: string;
+  reading_pdf?: {
+    available?: boolean;
+    reason?: string;
+  } | null;
   video:
     | { type: 'youtube'; video_id: string }
     | { type: 'file'; url: string };
@@ -92,6 +116,22 @@ export async function getUnit(unitId: string) {
     `/api/units/${encodeURIComponent(unitId)}`
   );
   return response.data;
+}
+
+export type UnitReadingPdfAvailability = NonNullable<
+  LearningUnit['reading_pdf']
+>;
+
+export function downloadUnitReadingPdf(
+  unitId: number,
+  destination: Directory,
+  onProgress: (progress: DownloadProgress) => void
+) {
+  return apiDownloadFile(
+    `/api/units/${encodeURIComponent(String(unitId))}/reading.pdf`,
+    destination,
+    onProgress
+  );
 }
 
 // AC-15: simpan detik terakhir; server tetap menentukan status progres.

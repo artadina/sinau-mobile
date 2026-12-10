@@ -1349,6 +1349,16 @@ Pembuatan topik, balasan, dan laporan masing-masing dibatasi 5 permintaan per me
 | Isi tidak valid, unit bukan milik modul, laporan sendiri/duplikat | `422` | Pesan validasi berbahasa Indonesia |
 | Melebihi throttle tulis | `429` | Pesan ramah untuk mencoba lagi |
 
+### Unduh bacaan PDF (Learner)
+
+| Method | URL | Tujuan |
+|---|---|---|
+| `GET` | `/api/units/{unit}/reading.pdf` | Mengunduh bacaan PDF satu unit |
+
+Permintaan memakai token Bearer yang sama dengan endpoint Learner lain, tanpa query atau body. Respons berhasil adalah `200 application/pdf` dengan `Content-Disposition: attachment` dan nama berkas `sinau-{slug-modul}-unit-{slug-unit}.pdf`. Server tetap memvalidasi akses unit; respons `403` ditampilkan sebagai penolakan unduhan.
+
+Payload unit belum mendokumentasikan penanda ketersediaan PDF dan alasan bila unduhan tidak tersedia. Nama serta bentuk field tersebut perlu dikonfirmasi sebelum klien mengaktifkan tombol unduh.
+
 ---
 
 ## Perilaku Error Umum pada Endpoint B–D

@@ -22,8 +22,10 @@ import { ApiError } from '../../../../../api/client';
 import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
 import { Button } from '../../../../../components/Button';
+import { CertificateCard } from '../../../../../components/CertificateCard';
 import { ConfirmDialog } from '../../../../../components/ConfirmDialog';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { BadgeItem } from '../../../../../components/HistoryComponents';
 import { LoadingState } from '../../../../../components/LoadingState';
 import { QuestionOption } from '../../../../../components/QuestionOption';
 import { QuestionProgress } from '../../../../../components/QuestionProgress';
@@ -347,8 +349,13 @@ export default function TestScreen() {
       }
       const response = await finishTest(attemptId);
       setFinishedResult(response.data);
-      // FR-L21, FR-L27, AC-28: tampilkan ucapan hanya untuk lencana baru dari server.
-      if (response.data.type === 'post' && response.data.badge) {
+      // FR-L21, FR-L27, AC-28: award data is only displayed when returned by the server.
+      if (
+        response.data.type === 'post' &&
+        (response.data.badge ||
+          response.data.certificates?.module ||
+          response.data.certificates?.milestone)
+      ) {
         setShowCompletionDialog(true);
       }
       setActiveAttempt(null);
@@ -467,17 +474,30 @@ export default function TestScreen() {
       ? state.data.result
       : null);
   if (result) {
-    // AC-28: perayaan hanya untuk lencana baru dari respons finish post-test.
+    // AC-28: display only new awards returned by the post-test finish response.
     const newBadge =
       finishedResult?.type === 'post' ? finishedResult.badge : null;
+    const newCertificates =
+      finishedResult?.type === 'post'
+        ? finishedResult.certificates
+        : undefined;
+    const hasNewAchievement = Boolean(
+      newBadge || newCertificates?.module || newCertificates?.milestone
+    );
 
     return (
       <ScreenContainer>
-        {newBadge ? (
+        {hasNewAchievement ? (
           <ConfirmDialog
             visible={showCompletionDialog}
             title="Selamat!"
-            message={`Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana baru.`}
+            message={
+              newBadge && (newCertificates?.module || newCertificates?.milestone)
+                ? `Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana dan sertifikat baru.`
+                : newBadge
+                  ? `Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana baru.`
+                  : 'Kamu mendapatkan sertifikat baru.'
+            }
             primaryLabel="Lihat hasil"
             onPrimary={() => setShowCompletionDialog(false)}
           />
@@ -494,6 +514,42 @@ export default function TestScreen() {
         {result.results.map((item) => (
           <ResultItem key={item.question_id} item={item} />
         ))}
+        {newBadge ? <BadgeItem badge={newBadge} /> : null}
+        {newCertificates?.module ? (
+          <CertificateCard
+            certificate={newCertificates.module}
+            fallbackTitle="Sertifikat penyelesaian modul"
+            onPress={
+              newCertificates.module.id === undefined
+                ? undefined
+                : () =>
+                    router.push({
+                      pathname: '/certificates/[certificateId]',
+                      params: {
+                        certificateId: String(newCertificates.module?.id),
+                      },
+                    })
+            }
+          />
+        ) : null}
+        {newCertificates?.milestone ? (
+          <CertificateCard
+            certificate={newCertificates.milestone}
+            fallbackTitle="Sertifikat milestone"
+            isMilestoneNew
+            onPress={
+              newCertificates.milestone.id === undefined
+                ? undefined
+                : () =>
+                    router.push({
+                      pathname: '/certificates/[certificateId]',
+                      params: {
+                        certificateId: String(newCertificates.milestone?.id),
+                      },
+                    })
+            }
+          />
+        ) : null}
         {newBadge ? (
           <Button title="Lihat riwayat" onPress={openHistory} />
         ) : result.type === 'pre' ? (
@@ -528,6 +584,13 @@ export default function TestScreen() {
           >
             {moduleRefreshError}
           </AppText>
+        ) : null}
+        {newCertificates?.module || newCertificates?.milestone ? (
+          <Button
+            title="Lihat Pencapaian"
+            variant="secondary"
+            onPress={() => router.push('/(app)/(tabs)/achievements')}
+          />
         ) : null}
         {result.type === 'pre' && moduleRefreshError ? (
           <Button

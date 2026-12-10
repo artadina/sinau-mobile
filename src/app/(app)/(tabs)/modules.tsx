@@ -12,7 +12,7 @@ import { spacing } from '../../../theme/spacing';
 
 export default function ModulesScreen() {
   const load = useCallback(() => getModules(), []);
-  const { state, retry } = useApiData(load);
+  const { state, retry } = useApiData(load, { refreshOnFocus: true });
 
   if (state.status === 'loading') {
     return (

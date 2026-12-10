@@ -17,11 +17,13 @@ import {
   type UnitVideoPlayerHandle,
 } from '../../../components/UnitVideoPlayer';
 import { UnitReadingContent } from '../../../components/UnitReadingContent';
+import { UnitReadingDownload } from '../../../components/UnitReadingDownload';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useApiData } from '../../../hooks/useApiData';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { formatDuration } from '../../../utils/formatDuration';
+import { parseReadingPdfAvailability } from '../../../utils/readingDownload';
 
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -40,7 +42,7 @@ export default function UnitScreen() {
     if (!unitId) throw new Error('Unit tidak dapat ditemukan.');
     return getUnit(unitId);
   }, [unitId]);
-  const { state, retry } = useApiData(load);
+  const { state, retry } = useApiData(load, { refreshOnFocus: true });
   const playerRef = useRef<UnitVideoPlayerHandle>(null);
   const latestPosition = useRef(0);
   const lastSavedPosition = useRef<number | null>(null);
@@ -279,6 +281,7 @@ export default function UnitScreen() {
 
   const unit = state.data;
   const isCompleted = unit.is_completed || completion !== null;
+  const readingPdf = parseReadingPdfAvailability(unit.reading_pdf);
 
   return (
     <ScreenContainer>
@@ -344,6 +347,11 @@ export default function UnitScreen() {
           html={unit.reading_content}
         />
       </View>
+      <UnitReadingDownload
+        unitId={unit.id}
+        available={readingPdf?.available}
+        reason={readingPdf?.reason}
+      />
       {completionMessage ? (
         <AppText
           accessibilityRole="alert"

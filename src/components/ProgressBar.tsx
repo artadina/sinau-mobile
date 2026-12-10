@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
+import { clampProgressPercentage } from '../utils/moduleProgress';
 
 type ProgressBarProps = {
   progress: number;
@@ -8,7 +9,7 @@ type ProgressBarProps = {
 };
 
 export function ProgressBar({ progress, label }: ProgressBarProps) {
-  const value = Math.max(0, Math.min(100, progress));
+  const value = clampProgressPercentage(progress);
 
   return (
     <View

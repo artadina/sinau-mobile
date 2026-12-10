@@ -4,6 +4,7 @@ import { AppText } from './AppText';
 import { Card } from './Card';
 import { spacing } from '../theme/spacing';
 import { colors } from '../theme/colors';
+import { clampProgressPercentage } from '../utils/moduleProgress';
 
 function formatScore(value: number) {
   return value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
@@ -108,8 +109,13 @@ export function ModuleHistoryCard({
           Jumlah pengerjaan: {item.attempt_count}
         </AppText>
         <AppText variant="body">
-          Progres: {item.progress_percent}% ({item.units_completed}/{item.units_total} unit)
+          Progres unit: {item.units_completed}/{item.units_total}
         </AppText>
+        {item.progress_percentage !== undefined ? (
+          <AppText variant="body">
+            Progres modul: {clampProgressPercentage(item.progress_percentage)}%
+          </AppText>
+        ) : null}
         <AppText variant="body">
           Pre-test: {testStatusLabel(item.pre_test.status)}
         </AppText>

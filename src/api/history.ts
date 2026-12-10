@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { ModuleProgressPosition } from './learning';
 
 export type Badge = {
   id: number;
@@ -14,7 +15,8 @@ export type ProgressModule = {
     id: number;
     title: string;
   };
-  progress_percent: number;
+  progress_percentage?: number;
+  progress?: ModuleProgressPosition;
   units_completed: number;
   units_total: number;
   pre_test: {

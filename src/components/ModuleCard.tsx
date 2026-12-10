@@ -6,10 +6,11 @@ import { BASE_URL } from '../api/client';
 import type { ModuleSummary } from '../api/learning';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
+import { clampProgressPercentage } from '../utils/moduleProgress';
 import { formatDuration } from '../utils/formatDuration';
 import { AppText } from './AppText';
 import { Card } from './Card';
-import { ProgressBar } from './ProgressBar';
+import { ModuleProgressSummary } from './ModuleProgressSummary';
 
 function coverUri(cover: string) {
   if (cover.startsWith('http://') || cover.startsWith('https://')) {
@@ -20,11 +21,12 @@ function coverUri(cover: string) {
 
 export function ModuleCard({ module }: { module: ModuleSummary }) {
   const [coverFailed, setCoverFailed] = useState(false);
+  const progressValue = clampProgressPercentage(module.progress_percentage);
 
   return (
     <Pressable
       accessibilityHint="Buka detail modul"
-      accessibilityLabel={`${module.title}, progres ${module.progress_percentage}%`}
+      accessibilityLabel={`${module.title}, progres ${progressValue}%, ${module.progress.position_label}`}
       accessibilityRole="button"
       style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
       onPress={() =>
@@ -74,21 +76,10 @@ export function ModuleCard({ module }: { module: ModuleSummary }) {
         <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
           {module.active_unit_count} unit · {formatDuration(module.estimated_duration)}
         </AppText>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <ProgressBar
-              progress={module.progress_percentage}
-              label={`Progres ${module.progress_percentage}%`}
-            />
-          </View>
-          <AppText variant="caption">{module.progress_percentage}%</AppText>
-        </View>
+        <ModuleProgressSummary
+          progressPercentage={module.progress_percentage}
+          progress={module.progress}
+        />
       </Card>
     </Pressable>
   );
