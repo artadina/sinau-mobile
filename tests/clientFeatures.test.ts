@@ -772,4 +772,11 @@ assertEqual(
   'Profile uses Edit Profile button and Edit Profile screen supports profile photo upload'
 );
 
+assertEqual(
+  unitScreenSource.includes('Kerjakan kuis ulang') &&
+    quizScreenSource.includes('markUnitQuizCompleted'),
+  true,
+  'Unit screen switches quiz button to Kerjakan kuis ulang after completion'
+);
+
 console.log('Client feature regression checks passed.');

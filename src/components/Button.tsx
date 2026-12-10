@@ -76,6 +76,7 @@ export function Button({
           variant="button"
           style={{
             color: textColor,
+            textAlign: 'center',
           }}
         >
           {title}

@@ -83,6 +83,9 @@ export type LearningUnit = {
     | { type: 'file'; url: string };
   last_video_pos: number | null;
   is_completed: boolean;
+  quiz_completed?: boolean;
+  has_quiz_attempt?: boolean;
+  quiz_attempt_count?: number;
 };
 
 export type UnitCompletion = {

@@ -25,7 +25,9 @@ import {
 } from '../../../components/UnitVideoPlayer';
 import { UnitReadingContent } from '../../../components/UnitReadingContent';
 import { UnitReadingDownload } from '../../../components/UnitReadingDownload';
+import { useAuth } from '../../../auth/AuthProvider';
 import { useApiData } from '../../../hooks/useApiData';
+import { hasCompletedUnitQuiz } from '../../../storage/unitQuizHistory';
 import { colors } from '../../../theme/colors';
 import { shadows } from '../../../theme/shadows';
 import { spacing } from '../../../theme/spacing';
@@ -38,6 +40,7 @@ function firstParam(value: string | string[] | undefined) {
 
 export default function UnitScreen() {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     unitId?: string;
     moduleId?: string;
@@ -73,6 +76,10 @@ export default function UnitScreen() {
     unitId: string;
     error: string | null;
     message: string | null;
+  } | null>(null);
+  const [quizCompletedState, setQuizCompletedState] = useState<{
+    unitId: string;
+    completed: boolean;
   } | null>(null);
   const completionRequest = useRef<Promise<UnitCompletion> | null>(null);
 
@@ -169,10 +176,19 @@ export default function UnitScreen() {
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
+      let active = true;
+      if (user?.id && unitId) {
+        void hasCompletedUnitQuiz(user.id, Number(unitId))
+          .then((completed) => {
+            if (active) setQuizCompletedState({ unitId, completed });
+          })
+          .catch(() => undefined);
+      }
       return () => {
+        active = false;
         void pauseAndSave();
       };
-    }, [pauseAndSave])
+    }, [pauseAndSave, unitId, user])
   );
 
   useEffect(
@@ -369,6 +385,14 @@ export default function UnitScreen() {
 
   const unit = state.data;
   const isCompleted = unit.is_completed || activeCompletion !== null;
+  const hasQuizAttempt =
+    Boolean(unit.quiz_completed) ||
+    Boolean(unit.has_quiz_attempt) ||
+    (typeof unit.quiz_attempt_count === 'number' &&
+      unit.quiz_attempt_count > 0) ||
+    (quizCompletedState !== null &&
+      quizCompletedState.unitId === unitId &&
+      quizCompletedState.completed);
   const readingPdf = parseReadingPdfAvailability(unit.reading_pdf);
   const safeBottomPadding = Math.max(insets.bottom, spacing.md);
 
@@ -625,13 +649,14 @@ export default function UnitScreen() {
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <Button
-                title="Kerjakan kuis"
+                title={
+                  hasQuizAttempt ? 'Kerjakan kuis ulang' : 'Kerjakan kuis'
+                }
                 variant="secondary"
                 onPress={openUnitQuiz}
                 style={{
-                  borderColor: colors.primaryBorder,
-                  borderWidth: spacing.hairline,
                   marginBottom: 0,
+                  paddingHorizontal: spacing.sm,
                 }}
               />
             </View>

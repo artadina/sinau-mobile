@@ -21,6 +21,8 @@ import { ProgressBar } from '../../../../components/ProgressBar';
 import { ResultItem } from '../../../../components/ResultItem';
 import { ScreenContainer } from '../../../../components/ScreenContainer';
 import { useApiData } from '../../../../hooks/useApiData';
+import { useAuth } from '../../../../auth/AuthProvider';
+import { markUnitQuizCompleted } from '../../../../storage/unitQuizHistory';
 import { colors } from '../../../../theme/colors';
 import { shadows } from '../../../../theme/shadows';
 import { spacing } from '../../../../theme/spacing';
@@ -30,6 +32,7 @@ function firstParam(value: string | string[] | undefined) {
 }
 
 export default function UnitQuizScreen() {
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     unitId?: string;
     moduleId?: string;
@@ -152,6 +155,11 @@ export default function UnitQuizScreen() {
     try {
       const response = await submitUnitQuiz(unitId, submittedAnswers);
       setResult(response.data);
+      if (user?.id) {
+        void markUnitQuizCompleted(user.id, Number(unitId)).catch(
+          () => undefined
+        );
+      }
     } catch {
       setSubmitError(
         'Jawabanmu masih ada di layar ini. Belum bisa mengirim kuis; periksa koneksi lalu coba lagi.'
@@ -160,7 +168,7 @@ export default function UnitQuizScreen() {
       submitInProgress.current = false;
       setIsSubmitting(false);
     }
-  }, [answers, isSubmitting, state, unitId]);
+  }, [answers, isSubmitting, state, unitId, user]);
 
   const selectOption = useCallback(
     (

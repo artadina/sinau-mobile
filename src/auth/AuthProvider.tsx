@@ -13,6 +13,7 @@ import {
   getProfilePhoto,
   saveProfilePhoto,
 } from '../storage/profilePhoto';
+import { clearCompletedUnitQuizzes } from '../storage/unitQuizHistory';
 import { clearToken, getToken, saveToken } from '../storage/token';
 
 export type AuthUser = {
@@ -280,6 +281,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     try {
       if (currentUserId) {
         await clearProfilePhoto(currentUserId).catch(() => undefined);
+        await clearCompletedUnitQuizzes(currentUserId).catch(() => undefined);
       }
       await clearToken();
     } finally {
