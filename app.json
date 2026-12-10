@@ -35,7 +35,15 @@
       ],
       "expo-secure-store",
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Izinkan Sinau mengakses galeri foto untuk memilih foto profil Anda.",
+          "cameraPermission": "Izinkan Sinau menggunakan kamera untuk mengambil foto profil Anda.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

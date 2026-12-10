@@ -759,4 +759,17 @@ assertEqual(
   'Module history removes Perbandingan skor, puts Selisih after Semua pengerjaan, and uses Rekap unit box'
 );
 
+const accountInfoSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'account', 'information.tsx'),
+  'utf8'
+);
+assertEqual(
+  profileSource.includes('Edit Profile') &&
+    !profileSource.includes('Ubah nama') &&
+    accountInfoSource.includes('expo-image-picker') &&
+    accountInfoSource.includes('updateProfilePhoto'),
+  true,
+  'Profile uses Edit Profile button and Edit Profile screen supports profile photo upload'
+);
+
 console.log('Client feature regression checks passed.');

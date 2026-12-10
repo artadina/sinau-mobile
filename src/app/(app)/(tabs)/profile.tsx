@@ -1,6 +1,7 @@
 import { useCallback, useState, type ComponentProps } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,8 +30,11 @@ function getInitials(name?: string | null): string {
 }
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuth();
+  const { user, profilePhotoUri, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [failedPhotoUri, setFailedPhotoUri] = useState<string | null>(null);
+  const showProfilePhoto =
+    Boolean(profilePhotoUri) && failedPhotoUri !== profilePhotoUri;
 
   useFocusEffect(
     useCallback(() => {
@@ -132,19 +136,30 @@ export default function ProfileScreen() {
                   borderWidth: 2.5,
                   height: 68,
                   justifyContent: 'center',
+                  overflow: 'hidden',
                   width: 68,
                 }}
               >
-                <AppText
-                  variant="title"
-                  style={{
-                    color: colors.surface,
-                    fontSize: 28,
-                    lineHeight: 34,
-                  }}
-                >
-                  {getInitials(user?.name)}
-                </AppText>
+                {showProfilePhoto && profilePhotoUri ? (
+                  <Image
+                    accessibilityLabel={`Foto profil ${displayName}`}
+                    contentFit="cover"
+                    onError={() => setFailedPhotoUri(profilePhotoUri)}
+                    source={{ uri: profilePhotoUri }}
+                    style={{ height: 68, width: 68 }}
+                  />
+                ) : (
+                  <AppText
+                    variant="title"
+                    style={{
+                      color: colors.surface,
+                      fontSize: 28,
+                      lineHeight: 34,
+                    }}
+                  >
+                    {getInitials(user?.name)}
+                  </AppText>
+                )}
               </View>
               {user?.consent_given ? (
                 <View
@@ -239,8 +254,8 @@ export default function ProfileScreen() {
             }}
           >
             <Pressable
-              accessibilityHint="Buka halaman informasi akun"
-              accessibilityLabel="Ubah nama dan informasi akun"
+              accessibilityHint="Buka halaman edit profile"
+              accessibilityLabel="Edit Profile"
               accessibilityRole="button"
               onPress={() => router.push('/account/information')}
               style={({ pressed }) => ({
@@ -264,7 +279,7 @@ export default function ProfileScreen() {
                   lineHeight: 18,
                 }}
               >
-                Ubah nama
+                Edit Profile
               </AppText>
             </Pressable>
           </View>
@@ -372,7 +387,7 @@ export default function ProfileScreen() {
           >
             <ProfileMenuItem
               onPress={() => router.push('/account/information')}
-              subtitle="Nama, email, dan nama usaha"
+              subtitle="Foto profil, nama, email, dan nama usaha"
               symbol={{
                 ios: 'person.text.rectangle',
                 android: 'badge',

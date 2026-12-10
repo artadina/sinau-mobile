@@ -8,6 +8,11 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { ApiError, api, setUnauthorizedHandler } from '../api/client';
+import {
+  clearProfilePhoto,
+  getProfilePhoto,
+  saveProfilePhoto,
+} from '../storage/profilePhoto';
 import { clearToken, getToken, saveToken } from '../storage/token';
 
 export type AuthUser = {
@@ -49,6 +54,7 @@ type ConsentResponse = {
 
 type AuthContextValue = {
   user: AuthUser | null;
+  profilePhotoUri: string | null;
   status: AuthStatus;
   loadError: string | null;
   login: (email: string, password: string) => Promise<void>;
@@ -63,6 +69,8 @@ type AuthContextValue = {
   refresh: () => Promise<void>;
   setConsentDone: () => Promise<void>;
   updateProfile: (name: string, businessName: string) => Promise<void>;
+  updateProfilePhoto: (uri: string) => Promise<void>;
+  removeProfilePhoto: () => Promise<void>;
   changePassword: (
     currentPassword: string,
     password: string,
@@ -81,12 +89,34 @@ function errorMessage(error: unknown): string {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [profilePhotoUri, setProfilePhotoUri] = useState<string | null>(null);
   const [status, setStatus] = useState<AuthStatus>('memuat');
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const userId = user?.id;
+    if (!userId) {
+      return () => {
+        active = false;
+      };
+    }
+    void getProfilePhoto(userId)
+      .then((uri) => {
+        if (active) setProfilePhotoUri(uri);
+      })
+      .catch(() => {
+        if (active) setProfilePhotoUri(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const handleUnauthorized = useCallback(async () => {
     await clearToken();
     setUser(null);
+    setProfilePhotoUri(null);
     setLoadError(null);
     setStatus('tamu');
   }, []);
@@ -168,6 +198,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await clearToken();
       } finally {
         setUser(null);
+        setProfilePhotoUri(null);
         setLoadError(null);
         setStatus('tamu');
       }
@@ -206,6 +237,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     []
   );
 
+  const updateProfilePhoto = useCallback(
+    async (uri: string) => {
+      if (!user?.id) return;
+      const savedUri = await saveProfilePhoto(user.id, uri);
+      setProfilePhotoUri(savedUri);
+    },
+    [user]
+  );
+
+  const removeProfilePhoto = useCallback(async () => {
+    if (!user?.id) return;
+    await clearProfilePhoto(user.id);
+    setProfilePhotoUri(null);
+  }, [user]);
+
   const changePassword = useCallback(
     async (
       currentPassword: string,
@@ -226,22 +272,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const deleteAccount = useCallback(async (password: string) => {
+    const currentUserId = user?.id;
     await api<{ message: string }>('/api/account', {
       method: 'DELETE',
       body: { password },
     });
     try {
+      if (currentUserId) {
+        await clearProfilePhoto(currentUserId).catch(() => undefined);
+      }
       await clearToken();
     } finally {
       setUser(null);
+      setProfilePhotoUri(null);
       setLoadError(null);
       setStatus('tamu');
     }
-  }, []);
+  }, [user?.id]);
 
   const value = useMemo(
     () => ({
       user,
+      profilePhotoUri: user ? profilePhotoUri : null,
       status,
       loadError,
       login,
@@ -250,11 +302,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       refresh,
       setConsentDone,
       updateProfile,
+      updateProfilePhoto,
+      removeProfilePhoto,
       changePassword,
       deleteAccount,
     }),
     [
       user,
+      profilePhotoUri,
       status,
       loadError,
       login,
@@ -263,6 +318,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       refresh,
       setConsentDone,
       updateProfile,
+      updateProfilePhoto,
+      removeProfilePhoto,
       changePassword,
       deleteAccount,
     ]

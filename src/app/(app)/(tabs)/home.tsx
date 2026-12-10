@@ -1,6 +1,7 @@
-import { useCallback, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -125,12 +126,16 @@ function scoreDifferenceLabel(value: number) {
 
 function HomeGreetingHeader({
   name,
+  photoUri,
   overallProgress,
 }: {
   name?: string | null;
+  photoUri?: string | null;
   overallProgress: number | null;
 }) {
   const displayName = name?.trim() || 'Pelajar';
+  const [failedPhotoUri, setFailedPhotoUri] = useState<string | null>(null);
+  const showPhoto = Boolean(photoUri) && failedPhotoUri !== photoUri;
 
   return (
     <View
@@ -158,20 +163,31 @@ function HomeGreetingHeader({
             borderRadius: 24,
             height: 48,
             justifyContent: 'center',
+            overflow: 'hidden',
             width: 48,
           }}
         >
-          <AppText
-            variant="heading"
-            style={{
-              color: colors.surface,
-              fontFamily: 'PlusJakartaSans_700Bold',
-              fontSize: 20,
-              lineHeight: 24,
-            }}
-          >
-            {getInitial(name)}
-          </AppText>
+          {showPhoto && photoUri ? (
+            <Image
+              accessibilityLabel={`Foto profil ${displayName}`}
+              contentFit="cover"
+              onError={() => setFailedPhotoUri(photoUri)}
+              source={{ uri: photoUri }}
+              style={{ height: 48, width: 48 }}
+            />
+          ) : (
+            <AppText
+              variant="heading"
+              style={{
+                color: colors.surface,
+                fontFamily: 'PlusJakartaSans_700Bold',
+                fontSize: 20,
+                lineHeight: 24,
+              }}
+            >
+              {getInitial(name)}
+            </AppText>
+          )}
         </View>
         <View
           style={{
@@ -610,7 +626,7 @@ function HomeBackgroundDecor() {
 }
 
 export default function HomeScreen() {
-  const { user } = useAuth();
+  const { user, profilePhotoUri } = useAuth();
 
   useFocusEffect(
     useCallback(() => {
@@ -661,7 +677,11 @@ export default function HomeScreen() {
       >
         <HomeBackgroundDecor />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md }}>
-          <HomeGreetingHeader name={user?.name} overallProgress={null} />
+          <HomeGreetingHeader
+            name={user?.name}
+            overallProgress={null}
+            photoUri={profilePhotoUri}
+          />
         </View>
         <View
           style={{
@@ -688,7 +708,11 @@ export default function HomeScreen() {
       >
         <HomeBackgroundDecor />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md }}>
-          <HomeGreetingHeader name={user?.name} overallProgress={null} />
+          <HomeGreetingHeader
+            name={user?.name}
+            overallProgress={null}
+            photoUri={profilePhotoUri}
+          />
         </View>
         <View
           style={{
@@ -709,6 +733,7 @@ export default function HomeScreen() {
       <HomeGreetingHeader
         name={user?.name}
         overallProgress={state.data.overallProgress}
+        photoUri={profilePhotoUri}
       />
       {/* FR-L14, AC-17: unit terakhir, jumlah unit, dan progres modul dari server. */}
       <ContinueCard
