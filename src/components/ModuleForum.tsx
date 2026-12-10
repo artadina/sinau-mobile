@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   View,
@@ -29,6 +38,7 @@ import { ErrorState } from './ErrorState';
 import { LoadingState } from './LoadingState';
 import { TextField } from './TextField';
 import { colors } from '../theme/colors';
+import { shadows } from '../theme/shadows';
 import { spacing } from '../theme/spacing';
 import {
   canReportForumPost,
@@ -477,9 +487,42 @@ export function ModuleForum({
           {isTopic ? post.content_preview ?? post.content : post.content}
         </AppText>
         {post.unit?.title ? (
-          <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
-            Unit: {post.unit.title}
-          </AppText>
+          <View
+            style={{
+              alignItems: 'center',
+              alignSelf: 'flex-start',
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primaryBorder,
+              borderRadius: spacing.pillRadius,
+              borderWidth: spacing.hairline,
+              flexDirection: 'row',
+              gap: spacing.xxs,
+              marginBottom: spacing.xs,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 3,
+            }}
+          >
+            <SymbolView
+              name={{
+                ios: 'book.closed.fill',
+                android: 'menu_book',
+                web: 'menu_book',
+              }}
+              size={13}
+              tintColor={colors.primary}
+            />
+            <AppText
+              variant="caption"
+              style={{
+                color: colors.primary,
+                fontFamily: 'PlusJakartaSans_600SemiBold',
+                fontSize: 13,
+                lineHeight: 17,
+              }}
+            >
+              {post.unit.title}
+            </AppText>
+          </View>
         ) : null}
         {isTopic ? (
           <>
@@ -647,12 +690,42 @@ export function ModuleForum({
                       {activeTopic.content}
                     </AppText>
                     {activeTopic.unit?.title ? (
-                      <AppText
-                        variant="caption"
-                        style={{ marginTop: spacing.xs }}
+                      <View
+                        style={{
+                          alignItems: 'center',
+                          alignSelf: 'flex-start',
+                          backgroundColor: colors.primarySoft,
+                          borderColor: colors.primaryBorder,
+                          borderRadius: spacing.pillRadius,
+                          borderWidth: spacing.hairline,
+                          flexDirection: 'row',
+                          gap: spacing.xxs,
+                          marginTop: spacing.xs,
+                          paddingHorizontal: spacing.sm,
+                          paddingVertical: 3,
+                        }}
                       >
-                        Unit: {activeTopic.unit.title}
-                      </AppText>
+                        <SymbolView
+                          name={{
+                            ios: 'book.closed.fill',
+                            android: 'menu_book',
+                            web: 'menu_book',
+                          }}
+                          size={13}
+                          tintColor={colors.primary}
+                        />
+                        <AppText
+                          variant="caption"
+                          style={{
+                            color: colors.primary,
+                            fontFamily: 'PlusJakartaSans_600SemiBold',
+                            fontSize: 13,
+                            lineHeight: 17,
+                          }}
+                        >
+                          {activeTopic.unit.title}
+                        </AppText>
+                      </View>
                     ) : null}
                     <ReportButton
                       post={activeTopic}
@@ -786,7 +859,7 @@ export function ModuleForum({
                 </Card>
               ) : (
                 <Button
-                  title="Buat topik"
+                  title="Mulai Percakapan"
                   onPress={() => {
                     setTopicFormError('');
                     setShowTopicForm(true);
@@ -853,92 +926,312 @@ function TopicDialog({
   onClose: () => void;
   onSubmit: () => void;
 }) {
+  const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
+
+  const sortedUnits = useMemo(
+    () => [...units].sort((a, b) => a.sequence_order - b.sequence_order),
+    [units]
+  );
+
+  const selectedUnit = useMemo(
+    () => sortedUnits.find((unit) => unit.id === selectedUnitId) ?? null,
+    [selectedUnitId, sortedUnits]
+  );
+
+  const handleClose = () => {
+    setUnitDropdownOpen(false);
+    onClose();
+  };
+
+  const handleSubmit = () => {
+    setUnitDropdownOpen(false);
+    onSubmit();
+  };
+
+  const isDropdownOpen = visible && unitDropdownOpen;
+
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       transparent
       visible={visible}
     >
-      <View
-        accessibilityViewIsModal
-        style={{
-          backgroundColor: colors.scrim,
-          flex: 1,
-          justifyContent: 'center',
-          padding: spacing.xl,
-        }}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
       >
         <View
+          accessibilityViewIsModal
           style={{
-            backgroundColor: colors.surface,
-            borderRadius: spacing.cardRadius,
-            maxHeight: '90%',
-            padding: spacing.lg,
+            backgroundColor: colors.scrim,
+            flex: 1,
+            justifyContent: 'flex-end',
           }}
         >
-          <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
-            Buat topik
-          </AppText>
-          <TextField
-            label="Pertanyaan atau topik"
-            multiline
-            maxLength={1000}
-            numberOfLines={4}
-            placeholder="Tulis pertanyaan tentang materi"
-            value={content}
-            onChangeText={onContentChange}
-          />
-          <AppText variant="bodyStrong" style={{ marginBottom: spacing.xs }}>
-            Tautkan ke unit (opsional)
-          </AppText>
-          <View style={{ maxHeight: spacing.xxxl * 3 }}>
-            <FlatList
-              data={units}
-              keyExtractor={(unit) => String(unit.id)}
-              ListHeaderComponent={
-                <Button
-                  title={
-                    selectedUnitId === null
-                      ? '✓ Tidak ditautkan'
-                      : 'Tidak ditautkan'
-                  }
-                  variant="secondary"
-                  onPress={() => onUnitChange(null)}
-                />
-              }
-              renderItem={({ item }) => (
-                <Button
-                  title={`${selectedUnitId === item.id ? '✓ ' : ''}${item.title}`}
-                  variant="secondary"
-                  onPress={() => onUnitChange(item.id)}
-                />
-              )}
-              showsVerticalScrollIndicator={false}
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: spacing.sheetRadius,
+              borderTopRightRadius: spacing.sheetRadius,
+              maxHeight: '90%',
+              paddingBottom: spacing.xxl,
+              paddingHorizontal: spacing.xl,
+              paddingTop: spacing.lg,
+            }}
+          >
+            <View
+              style={{
+                alignSelf: 'center',
+                backgroundColor: colors.border,
+                borderRadius: spacing.pillRadius,
+                height: 4,
+                marginBottom: spacing.md,
+                width: 40,
+              }}
             />
-          </View>
-          {error ? (
-            <AppText
-              accessibilityRole="alert"
-              style={{ color: colors.danger, marginBottom: spacing.xs }}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
-              {error}
-            </AppText>
-          ) : null}
-          <Button
-            title="Kirim topik"
-            loading={loading}
-            disabled={content.trim().length === 0}
-            onPress={onSubmit}
-          />
-          <Button
-            title="Batal"
-            variant="secondary"
-            disabled={loading}
-            onPress={onClose}
-          />
+              <AppText variant="heading" style={{ marginBottom: spacing.md }}>
+                Mulai Percakapan
+              </AppText>
+              <TextField
+                label="Pertanyaan atau topik"
+                multiline
+                maxLength={1000}
+                numberOfLines={4}
+                placeholder="Tulis pertanyaan tentang materi"
+                value={content}
+                onChangeText={onContentChange}
+              />
+
+              <View style={{ marginBottom: spacing.md }}>
+                <AppText
+                  variant="bodyStrong"
+                  style={{ marginBottom: spacing.xxs }}
+                >
+                  Tautkan ke unit (opsional)
+                </AppText>
+                <Pressable
+                  accessibilityHint="Pilih unit untuk ditautkan ke percakapan"
+                  accessibilityLabel={
+                    selectedUnit
+                      ? `Tautkan ke unit: Unit ${selectedUnit.sequence_order}, ${selectedUnit.title}`
+                      : 'Tautkan ke unit: Tidak ditautkan'
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isDropdownOpen }}
+                  onPress={() => setUnitDropdownOpen((open) => !open)}
+                  style={({ pressed }) => ({
+                    alignItems: 'center',
+                    backgroundColor: colors.surface,
+                    borderColor: isDropdownOpen
+                      ? colors.primary
+                      : colors.border,
+                    borderRadius: spacing.inputRadius,
+                    borderWidth: 1,
+                    flexDirection: 'row',
+                    gap: spacing.xs,
+                    justifyContent: 'space-between',
+                    minHeight: spacing.tapMin,
+                    opacity: pressed ? 0.88 : 1,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.xs,
+                  })}
+                >
+                  <AppText
+                    numberOfLines={1}
+                    variant="body"
+                    style={{
+                      color: selectedUnit ? colors.text : colors.textMuted,
+                      flex: 1,
+                    }}
+                  >
+                    {selectedUnit
+                      ? `Unit ${selectedUnit.sequence_order} · ${selectedUnit.title}`
+                      : 'Tidak ditautkan'}
+                  </AppText>
+                  <SymbolView
+                    name={
+                      isDropdownOpen
+                        ? {
+                            ios: 'chevron.up',
+                            android: 'expand_less',
+                            web: 'expand_less',
+                          }
+                        : {
+                            ios: 'chevron.down',
+                            android: 'expand_more',
+                            web: 'expand_more',
+                          }
+                    }
+                    size={20}
+                    tintColor={
+                      isDropdownOpen ? colors.primary : colors.textMuted
+                    }
+                  />
+                </Pressable>
+
+                {isDropdownOpen ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.primaryBorder,
+                      borderRadius: spacing.inputRadius,
+                      borderWidth: spacing.hairline,
+                      marginTop: spacing.xs,
+                      maxHeight: 200,
+                      overflow: 'hidden',
+                      ...shadows.card,
+                    }}
+                  >
+                    <ScrollView
+                      keyboardShouldPersistTaps="handled"
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected: selectedUnitId === null,
+                        }}
+                        onPress={() => {
+                          onUnitChange(null);
+                          setUnitDropdownOpen(false);
+                        }}
+                        style={({ pressed }) => ({
+                          alignItems: 'center',
+                          backgroundColor:
+                            selectedUnitId === null
+                              ? colors.primarySoft
+                              : colors.surface,
+                          borderBottomColor: colors.border,
+                          borderBottomWidth:
+                            sortedUnits.length > 0 ? spacing.hairline : 0,
+                          flexDirection: 'row',
+                          gap: spacing.xs,
+                          justifyContent: 'space-between',
+                          minHeight: spacing.tapMin,
+                          opacity: pressed ? 0.85 : 1,
+                          paddingHorizontal: spacing.sm,
+                          paddingVertical: spacing.xs,
+                        })}
+                      >
+                        <AppText
+                          variant="body"
+                          style={{
+                            color:
+                              selectedUnitId === null
+                                ? colors.primary
+                                : colors.text,
+                            flex: 1,
+                            fontFamily:
+                              selectedUnitId === null
+                                ? 'PlusJakartaSans_600SemiBold'
+                                : 'PlusJakartaSans_400Regular',
+                          }}
+                        >
+                          Tidak ditautkan
+                        </AppText>
+                        {selectedUnitId === null ? (
+                          <SymbolView
+                            name={{
+                              ios: 'checkmark',
+                              android: 'check',
+                              web: 'check',
+                            }}
+                            size={18}
+                            tintColor={colors.primary}
+                          />
+                        ) : null}
+                      </Pressable>
+
+                      {sortedUnits.map((unit, index) => {
+                        const selected = selectedUnitId === unit.id;
+                        const isLast = index === sortedUnits.length - 1;
+                        return (
+                          <Pressable
+                            key={unit.id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            onPress={() => {
+                              onUnitChange(unit.id);
+                              setUnitDropdownOpen(false);
+                            }}
+                            style={({ pressed }) => ({
+                              alignItems: 'center',
+                              backgroundColor: selected
+                                ? colors.primarySoft
+                                : colors.surface,
+                              borderBottomColor: colors.border,
+                              borderBottomWidth: isLast ? 0 : spacing.hairline,
+                              flexDirection: 'row',
+                              gap: spacing.xs,
+                              justifyContent: 'space-between',
+                              minHeight: spacing.tapMin,
+                              opacity: pressed ? 0.85 : 1,
+                              paddingHorizontal: spacing.sm,
+                              paddingVertical: spacing.xs,
+                            })}
+                          >
+                            <AppText
+                              numberOfLines={2}
+                              variant="body"
+                              style={{
+                                color: selected ? colors.primary : colors.text,
+                                flex: 1,
+                                fontFamily: selected
+                                  ? 'PlusJakartaSans_600SemiBold'
+                                  : 'PlusJakartaSans_400Regular',
+                              }}
+                            >
+                              Unit {unit.sequence_order} · {unit.title}
+                            </AppText>
+                            {selected ? (
+                              <SymbolView
+                                name={{
+                                  ios: 'checkmark',
+                                  android: 'check',
+                                  web: 'check',
+                                }}
+                                size={18}
+                                tintColor={colors.primary}
+                              />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                ) : null}
+              </View>
+
+              {error ? (
+                <AppText
+                  accessibilityRole="alert"
+                  style={{ color: colors.danger, marginBottom: spacing.xs }}
+                >
+                  {error}
+                </AppText>
+              ) : null}
+              <Button
+                title="Kirim percakapan"
+                loading={loading}
+                disabled={content.trim().length === 0}
+                onPress={handleSubmit}
+              />
+              <Button
+                title="Batal"
+                variant="secondary"
+                disabled={loading}
+                onPress={handleClose}
+              />
+            </ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

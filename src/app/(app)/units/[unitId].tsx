@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 import {
   completeUnit,
   getUnit,
@@ -9,18 +12,22 @@ import {
 } from '../../../api/learning';
 import { AppText } from '../../../components/AppText';
 import { Button } from '../../../components/Button';
+import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
-import { ScreenContainer } from '../../../components/ScreenContainer';
+import {
+  MaroonHeaderBanner,
+  MaroonSheetHeader,
+} from '../../../components/MaroonSheetHeader';
 import {
   UnitVideoPlayer,
   type UnitVideoPlayerHandle,
 } from '../../../components/UnitVideoPlayer';
 import { UnitReadingContent } from '../../../components/UnitReadingContent';
 import { UnitReadingDownload } from '../../../components/UnitReadingDownload';
-import { StatusBadge } from '../../../components/StatusBadge';
 import { useApiData } from '../../../hooks/useApiData';
 import { colors } from '../../../theme/colors';
+import { shadows } from '../../../theme/shadows';
 import { spacing } from '../../../theme/spacing';
 import { formatDuration } from '../../../utils/formatDuration';
 import { parseReadingPdfAvailability } from '../../../utils/readingDownload';
@@ -30,6 +37,7 @@ function firstParam(value: string | string[] | undefined) {
 }
 
 export default function UnitScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     unitId?: string;
     moduleId?: string;
@@ -50,7 +58,10 @@ export default function UnitScreen() {
   const isSaving = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushPositionRef = useRef<() => Promise<void>>(async () => undefined);
-  const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoErrorState, setVideoErrorState] = useState<{
+    unitId: string;
+    message: string;
+  } | null>(null);
   const [videoAttempt, setVideoAttempt] = useState(0);
   const [currentPosition, setCurrentPosition] = useState<{
     unitId: string;
@@ -58,9 +69,39 @@ export default function UnitScreen() {
   } | null>(null);
   const [completion, setCompletion] = useState<UnitCompletion | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
-  const [completionError, setCompletionError] = useState<string | null>(null);
-  const [completionMessage, setCompletionMessage] = useState<string | null>(null);
+  const [completionFeedback, setCompletionFeedback] = useState<{
+    unitId: string;
+    error: string | null;
+    message: string | null;
+  } | null>(null);
   const completionRequest = useRef<Promise<UnitCompletion> | null>(null);
+
+  const activeCompletion =
+    unitId && completion?.unit_id === Number(unitId) ? completion : null;
+  const videoError =
+    unitId && videoErrorState?.unitId === unitId ? videoErrorState.message : null;
+  const completionError =
+    unitId && completionFeedback?.unitId === unitId
+      ? completionFeedback.error
+      : null;
+  const completionMessage =
+    unitId && completionFeedback?.unitId === unitId
+      ? completionFeedback.message
+      : null;
+
+  const setVideoError = useCallback(
+    (message: string | null) => {
+      if (!unitId || !message) {
+        setVideoErrorState(null);
+        return;
+      }
+      setVideoErrorState({ unitId, message });
+    },
+    [unitId]
+  );
+
+  const resolvedModuleId =
+    moduleId ?? (state.status === 'ready' ? String(state.data.module.id) : undefined);
 
   // FR-L10, AC-15: serialize 10-second position updates and retry failures quietly.
   const flushPosition = useCallback(async () => {
@@ -126,12 +167,12 @@ export default function UnitScreen() {
   }, [pauseAndSave]);
 
   useFocusEffect(
-    useCallback(
-      () => () => {
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => {
         void pauseAndSave();
-      },
-      [pauseAndSave]
-    )
+      };
+    }, [pauseAndSave])
   );
 
   useEffect(
@@ -164,70 +205,90 @@ export default function UnitScreen() {
         if (active) setCompletion(result);
       })
       .catch(() => {
-        if (active) {
-          setCompletionError(
-            'Belum bisa memuat unit berikutnya. Materi tetap bisa dibaca.'
-          );
+        if (active && unitId) {
+          setCompletionFeedback({
+            unitId,
+            error: 'Belum bisa memuat unit berikutnya. Materi tetap bisa dibaca.',
+            message: null,
+          });
         }
       });
     return () => {
       active = false;
     };
-  }, [requestCompletion, state]);
+  }, [requestCompletion, state, unitId]);
 
   const markComplete = useCallback(async () => {
     if (isCompleting || !unitId) return;
     setIsCompleting(true);
-    setCompletionError(null);
-    setCompletionMessage(null);
+    setCompletionFeedback(null);
     try {
       const result = await requestCompletion();
       setCompletion(result);
-      setCompletionMessage('Unit berhasil ditandai selesai.');
+      setCompletionFeedback({
+        unitId,
+        error: null,
+        message: 'Unit berhasil ditandai selesai.',
+      });
     } catch (error) {
-      setCompletionError(
-        error instanceof Error
-          ? error.message
-          : 'Belum berhasil menandai unit selesai. Coba lagi.'
-      );
+      setCompletionFeedback({
+        unitId,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Belum berhasil menandai unit selesai. Coba lagi.',
+        message: null,
+      });
     } finally {
       setIsCompleting(false);
     }
   }, [isCompleting, requestCompletion, unitId]);
 
   const goToModule = useCallback(() => {
-    if (fromModule) {
-      router.back();
-      return;
-    }
-    if (moduleId) {
-      router.replace({
+    if (resolvedModuleId) {
+      router.dismissTo({
         pathname: '/modules/[moduleId]',
-        params: { moduleId },
+        params: { moduleId: resolvedModuleId },
       });
       return;
     }
-    router.back();
-  }, [fromModule, moduleId]);
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace('/(app)/(tabs)/modules');
+  }, [resolvedModuleId]);
+
+  const handleBack = useCallback(() => {
+    if (fromModule && resolvedModuleId) {
+      goToModule();
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    goToModule();
+  }, [fromModule, goToModule, resolvedModuleId]);
 
   const goToNextUnit = useCallback(() => {
-    if (!completion?.next_unit || !moduleId) {
+    if (!activeCompletion?.next_unit || !resolvedModuleId) {
       goToModule();
       return;
     }
     router.replace({
       pathname: '/units/[unitId]',
       params: {
-        unitId: String(completion.next_unit.id),
-        moduleId,
+        unitId: String(activeCompletion.next_unit.id),
+        moduleId: resolvedModuleId,
         ...(fromModule ? { fromModule: '1' } : {}),
       },
     });
-  }, [completion, fromModule, goToModule, moduleId]);
+  }, [activeCompletion, fromModule, goToModule, resolvedModuleId]);
 
   const isUnitComplete =
     state.status === 'ready' &&
-    (state.data.is_completed || completion !== null);
+    (state.data.is_completed || activeCompletion !== null);
 
   const openUnitQuiz = useCallback(() => {
     if (!unitId) return;
@@ -235,172 +296,368 @@ export default function UnitScreen() {
       pathname: '/units/[unitId]/quiz',
       params: {
         unitId,
-        ...(moduleId ? { moduleId } : {}),
+        ...(resolvedModuleId ? { moduleId: resolvedModuleId } : {}),
         fromUnit: '1',
         ...(fromModule ? { fromModule: '1' } : {}),
         isCompleted: isUnitComplete ? '1' : '0',
-        ...(completion ? { nextUnitKnown: '1' } : {}),
-        ...(completion?.next_unit
-          ? { nextUnitId: String(completion.next_unit.id) }
+        ...(activeCompletion ? { nextUnitKnown: '1' } : {}),
+        ...(activeCompletion?.next_unit
+          ? { nextUnitId: String(activeCompletion.next_unit.id) }
           : {}),
       },
     });
-  }, [completion, fromModule, isUnitComplete, moduleId, unitId]);
+  }, [activeCompletion, fromModule, isUnitComplete, resolvedModuleId, unitId]);
 
   if (state.status === 'loading') {
     return (
-      <ScreenContainer centered>
-        <LoadingState />
-      </ScreenContainer>
+      <MaroonSheetHeader
+        eyebrow="Materi unit"
+        onBack={handleBack}
+        title="Memuat materi"
+      >
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <LoadingState />
+        </View>
+      </MaroonSheetHeader>
     );
   }
 
   if (state.status === 'error') {
     if (state.errorCode === 'pretest_required') {
       return (
-        <ScreenContainer centered>
-          <AppText variant="title" style={{ marginBottom: spacing.md }}>
-            Materi terkunci
-          </AppText>
-          <AppText
-            variant="body"
-            style={{ marginBottom: spacing.md, textAlign: 'center' }}
+        <MaroonSheetHeader
+          eyebrow="Materi unit"
+          onBack={handleBack}
+          title="Materi terkunci"
+        >
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'center',
+              padding: spacing.xl,
+            }}
           >
-            Kerjakan pre-test dulu supaya materi terbuka.
-          </AppText>
-          <Button title="Kembali ke modul" onPress={goToModule} />
-        </ScreenContainer>
+            <AppText
+              variant="body"
+              style={{ marginBottom: spacing.lg, textAlign: 'center' }}
+            >
+              Kerjakan pre-test dulu supaya materi terbuka.
+            </AppText>
+            <Button title="Kembali ke modul" onPress={goToModule} />
+          </View>
+        </MaroonSheetHeader>
       );
     }
     return (
-      <ScreenContainer centered>
-        <ErrorState message={state.message} onRetry={retry} />
-      </ScreenContainer>
+      <MaroonSheetHeader
+        eyebrow="Materi unit"
+        onBack={handleBack}
+        title="Materi unit"
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            padding: spacing.xl,
+          }}
+        >
+          <ErrorState message={state.message} onRetry={retry} />
+        </View>
+      </MaroonSheetHeader>
     );
   }
 
   const unit = state.data;
-  const isCompleted = unit.is_completed || completion !== null;
+  const isCompleted = unit.is_completed || activeCompletion !== null;
   const readingPdf = parseReadingPdfAvailability(unit.reading_pdf);
+  const safeBottomPadding = Math.max(insets.bottom, spacing.md);
 
   return (
-    <ScreenContainer>
-      {/* FR-S07, AC-16: putar video di aplikasi, tanpa membuka tautan eksternal. */}
-      <UnitVideoPlayer
-        key={`${unit.id}-${videoAttempt}`}
-        ref={playerRef}
-        source={unit.video}
-        initialPosition={
-          currentPosition?.unitId === String(unit.id)
-            ? currentPosition.seconds
-            : unit.last_video_pos ?? 0
-        }
-        onPositionChange={(position) => queuePosition(position)}
-        onPlaybackEnd={() => void markComplete()}
-        onError={setVideoError}
-      />
-      {videoError ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <AppText
-            accessibilityRole="alert"
-            style={{ marginBottom: spacing.xs }}
-          >
-            Video belum bisa diputar. Materi dan tombol lain tetap bisa dipakai.
-          </AppText>
-          <Button
-            title="Coba lagi"
-            variant="secondary"
-            onPress={() => {
-              setVideoError(null);
-              setVideoAttempt((attempt) => attempt + 1);
+    <SafeAreaView
+      edges={['top']}
+      style={{
+        backgroundColor: colors.headerDark,
+        backgroundImage: colors.headerGradient,
+        flex: 1,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <MaroonHeaderBanner
+            eyebrow={unit.module.title || 'Materi unit'}
+            headerFooter={
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  gap: spacing.xs,
+                }}
+              >
+                {unit.duration !== null ? (
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: colors.glassFillLight,
+                      borderColor: colors.glassBorderLight,
+                      borderRadius: spacing.pillRadius,
+                      borderWidth: spacing.hairline,
+                      flexDirection: 'row',
+                      gap: spacing.xxs,
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xxs,
+                    }}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'clock',
+                        android: 'schedule',
+                        web: 'schedule',
+                      }}
+                      size={13}
+                      tintColor={colors.surface}
+                    />
+                    <AppText
+                      variant="caption"
+                      style={{
+                        color: colors.surface,
+                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontSize: 13,
+                        lineHeight: 18,
+                      }}
+                    >
+                      {formatDuration(unit.duration)}
+                    </AppText>
+                  </View>
+                ) : null}
+                {isCompleted ? (
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: colors.goldBadgeBg,
+                      borderRadius: spacing.pillRadius,
+                      flexDirection: 'row',
+                      gap: spacing.xxs,
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xxs,
+                    }}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'checkmark',
+                        android: 'check',
+                        web: 'check',
+                      }}
+                      size={13}
+                      tintColor={colors.headerDark}
+                    />
+                    <AppText
+                      variant="caption"
+                      style={{
+                        color: colors.headerDark,
+                        fontFamily: 'PlusJakartaSans_700Bold',
+                        fontSize: 13,
+                        lineHeight: 18,
+                      }}
+                    >
+                      Selesai
+                    </AppText>
+                  </View>
+                ) : null}
+                {resolvedModuleId ? (
+                  <Pressable
+                    accessibilityHint="Buka daftar unit modul"
+                    accessibilityLabel="Lihat modul"
+                    accessibilityRole="button"
+                    onPress={goToModule}
+                    style={({ pressed }) => ({
+                      alignItems: 'center',
+                      backgroundColor: colors.glassFillLight,
+                      borderColor: colors.glassBorderLight,
+                      borderRadius: spacing.pillRadius,
+                      borderWidth: spacing.hairline,
+                      flexDirection: 'row',
+                      gap: spacing.xxs,
+                      opacity: pressed ? 0.85 : 1,
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xxs,
+                    })}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'list.bullet',
+                        android: 'format_list_bulleted',
+                        web: 'format_list_bulleted',
+                      }}
+                      size={13}
+                      tintColor={colors.surface}
+                    />
+                    <AppText
+                      variant="caption"
+                      style={{
+                        color: colors.surface,
+                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontSize: 13,
+                        lineHeight: 18,
+                      }}
+                    >
+                      Daftar unit
+                    </AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            }
+            onBack={handleBack}
+            title={unit.title}
+          />
+          <View
+            style={{
+              backgroundColor: colors.screenBackground,
+              backgroundImage: colors.screenGradient,
+              borderTopLeftRadius: spacing.sheetRadius,
+              borderTopRightRadius: spacing.sheetRadius,
+              flex: 1,
+              padding: spacing.xl,
+              paddingBottom: spacing.xl,
             }}
-          />
-        </View>
-      ) : null}
-      <AppText variant="title" style={{ marginTop: spacing.lg }}>
-        {unit.title}
-      </AppText>
-      {unit.learning_objective ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-            Tujuan belajar
-          </AppText>
-          <AppText variant="body">{unit.learning_objective}</AppText>
-        </View>
-      ) : null}
-      {unit.duration !== null ? (
-        <AppText variant="caption" style={{ marginTop: spacing.sm }}>
-          Durasi: {formatDuration(unit.duration)}
-        </AppText>
-      ) : null}
-      {isCompleted ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <StatusBadge status="selesai" />
-        </View>
-      ) : null}
-      <View style={{ marginTop: spacing.xl }}>
-        <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
-          Materi singkat
-        </AppText>
-        <UnitReadingContent
-          unitId={String(unit.id)}
-          html={unit.reading_content}
-        />
-      </View>
-      <UnitReadingDownload
-        unitId={unit.id}
-        available={readingPdf?.available}
-        reason={readingPdf?.reason}
-      />
-      {completionMessage ? (
-        <AppText
-          accessibilityRole="alert"
-          style={{ marginTop: spacing.md, color: colors.success }}
+          >
+            {/* FR-S07, AC-16: putar video di aplikasi, tanpa membuka tautan eksternal. */}
+            <UnitVideoPlayer
+              key={`${unit.id}-${videoAttempt}`}
+              ref={playerRef}
+              source={unit.video}
+              initialPosition={
+                currentPosition?.unitId === String(unit.id)
+                  ? currentPosition.seconds
+                  : unit.last_video_pos ?? 0
+              }
+              onPositionChange={(position) => queuePosition(position)}
+              onPlaybackEnd={() => void markComplete()}
+              onError={setVideoError}
+            />
+            {videoError ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <AppText
+                  accessibilityRole="alert"
+                  style={{ marginBottom: spacing.xs }}
+                >
+                  Video belum bisa diputar. Materi dan tombol lain tetap bisa
+                  dipakai.
+                </AppText>
+                <Button
+                  title="Coba lagi"
+                  variant="secondary"
+                  onPress={() => {
+                    setVideoError(null);
+                    setVideoAttempt((attempt) => attempt + 1);
+                  }}
+                />
+              </View>
+            ) : null}
+            {unit.learning_objective ? (
+              <Card style={{ marginBottom: 0, marginTop: spacing.lg }}>
+                <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
+                  Tujuan belajar
+                </AppText>
+                <AppText variant="body">{unit.learning_objective}</AppText>
+              </Card>
+            ) : null}
+            <View style={{ marginTop: spacing.xl }}>
+              <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+                Materi singkat
+              </AppText>
+              <UnitReadingContent
+                unitId={String(unit.id)}
+                html={unit.reading_content}
+              />
+            </View>
+            <UnitReadingDownload
+              unitId={unit.id}
+              available={readingPdf?.available}
+              reason={readingPdf?.reason}
+            />
+          </View>
+        </ScrollView>
+
+        {/* FR-L13, FR-L28, FR-L30, AC-17: bilah navigasi unit dan latihan kuis di bawah layar. */}
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            borderTopWidth: spacing.hairline,
+            paddingBottom: safeBottomPadding,
+            paddingHorizontal: spacing.xl,
+            paddingTop: spacing.sm,
+            ...shadows.card,
+          }}
         >
-          {completionMessage}
-        </AppText>
-      ) : null}
-      {completionError ? (
-        <AppText
-          accessibilityRole="alert"
-          style={{ marginTop: spacing.md, color: colors.danger }}
-        >
-          {completionError}
-        </AppText>
-      ) : null}
-      {/* FR-L13, AC-17: server menentukan hasil selesai dan unit berikutnya. */}
-      <View style={{ marginTop: spacing.xl }}>
-        <Button
-          title={
-            isCompleted
-              ? completion?.next_unit
-                ? 'Unit berikutnya'
-                : 'Kembali ke modul'
-              : 'Tandai selesai'
-          }
-          loading={isCompleting}
-          onPress={
-            isCompleted
-              ? completion?.next_unit
-                ? goToNextUnit
-                : goToModule
-              : markComplete
-          }
-        />
-        {!isCompleted ? (
-          <Button
-            title="Kembali ke modul"
-            variant="secondary"
-            onPress={goToModule}
-          />
-        ) : null}
-        {/* FR-L28, FR-L30: latihan kuis tersedia tanpa menjadi syarat unit selesai. */}
-        <Button
-          title="Kerjakan kuis"
-          variant="secondary"
-          onPress={openUnitQuiz}
-        />
+          {completionMessage ? (
+            <AppText
+              accessibilityRole="alert"
+              variant="caption"
+              style={{
+                color: colors.success,
+                fontFamily: 'PlusJakartaSans_600SemiBold',
+                marginBottom: spacing.xs,
+              }}
+            >
+              {completionMessage}
+            </AppText>
+          ) : null}
+          {completionError ? (
+            <AppText
+              accessibilityRole="alert"
+              variant="caption"
+              style={{
+                color: colors.danger,
+                fontFamily: 'PlusJakartaSans_600SemiBold',
+                marginBottom: spacing.xs,
+              }}
+            >
+              {completionError}
+            </AppText>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Kerjakan kuis"
+                variant="secondary"
+                onPress={openUnitQuiz}
+                style={{
+                  borderColor: colors.primaryBorder,
+                  borderWidth: spacing.hairline,
+                  marginBottom: 0,
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title={
+                  isCompleted
+                    ? activeCompletion?.next_unit
+                      ? 'Unit berikutnya'
+                      : 'Kembali ke modul'
+                    : 'Tandai selesai'
+                }
+                loading={isCompleting}
+                onPress={
+                  isCompleted
+                    ? activeCompletion?.next_unit
+                      ? goToNextUnit
+                      : goToModule
+                    : markComplete
+                }
+                style={{ marginBottom: 0 }}
+              />
+            </View>
+          </View>
+        </View>
       </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

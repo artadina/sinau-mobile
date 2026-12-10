@@ -2,6 +2,8 @@ import {
   ActivityIndicator,
   Pressable,
   type PressableProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { colors } from '../theme/colors';
 import { AppText } from './AppText';
@@ -11,6 +13,7 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'text' | 'danger';
+  style?: StyleProp<ViewStyle>;
 };
 
 export function Button({
@@ -18,6 +21,7 @@ export function Button({
   loading = false,
   disabled = false,
   variant = 'primary',
+  style,
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || loading;
@@ -35,6 +39,13 @@ export function Button({
     : variant === 'secondary' || variant === 'text'
       ? colors.primary
       : colors.surface;
+  const borderWidth = variant === 'secondary' ? 1.5 : 0;
+  const borderColor =
+    variant === 'secondary'
+      ? isDisabled
+        ? colors.border
+        : colors.primary
+      : 'transparent';
 
   return (
     <Pressable
@@ -42,16 +53,21 @@ export function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       {...props}
-      style={({ pressed }) => ({
-        alignItems: 'center',
-        backgroundColor,
-        borderRadius: spacing.buttonRadius,
-        justifyContent: 'center',
-        minHeight: spacing.buttonHeight,
-        marginBottom: spacing.sm,
-        opacity: pressed && !isDisabled ? 0.88 : 1,
-        paddingHorizontal: spacing.lg,
-      })}
+      style={({ pressed }) => [
+        {
+          alignItems: 'center',
+          backgroundColor,
+          borderColor,
+          borderRadius: spacing.buttonRadius,
+          borderWidth,
+          justifyContent: 'center',
+          minHeight: spacing.buttonHeight,
+          marginBottom: spacing.sm,
+          opacity: pressed && !isDisabled ? 0.88 : 1,
+          paddingHorizontal: spacing.lg,
+        },
+        style,
+      ]}
     >
       {loading ? (
         <ActivityIndicator color={textColor} />

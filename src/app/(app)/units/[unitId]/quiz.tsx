@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { ApiError } from '../../../../api/client';
 import {
   getUnitQuiz,
@@ -16,10 +17,12 @@ import { ErrorState } from '../../../../components/ErrorState';
 import { LoadingState } from '../../../../components/LoadingState';
 import { QuestionOption } from '../../../../components/QuestionOption';
 import { QuestionProgress } from '../../../../components/QuestionProgress';
+import { ProgressBar } from '../../../../components/ProgressBar';
 import { ResultItem } from '../../../../components/ResultItem';
 import { ScreenContainer } from '../../../../components/ScreenContainer';
 import { useApiData } from '../../../../hooks/useApiData';
 import { colors } from '../../../../theme/colors';
+import { shadows } from '../../../../theme/shadows';
 import { spacing } from '../../../../theme/spacing';
 
 function firstParam(value: string | string[] | undefined) {
@@ -192,7 +195,7 @@ export default function UnitQuizScreen() {
 
   const goToModule = useCallback(() => {
     if (moduleId) {
-      router.replace({
+      router.dismissTo({
         pathname: '/modules/[moduleId]',
         params: { moduleId },
       });
@@ -217,6 +220,10 @@ export default function UnitQuizScreen() {
   }, [fromModule, goToModule, moduleId, nextUnitId]);
 
   const returnToMaterial = useCallback(() => {
+    if (fromUnit && router.canGoBack()) {
+      router.back();
+      return;
+    }
     if (!unitId) {
       goToModule();
       return;
@@ -229,7 +236,7 @@ export default function UnitQuizScreen() {
         ...(fromModule ? { fromModule: '1' } : {}),
       },
     });
-  }, [fromModule, goToModule, moduleId, unitId]);
+  }, [fromModule, fromUnit, goToModule, moduleId, unitId]);
 
   if (state.status === 'loading') {
     return (
@@ -272,20 +279,109 @@ export default function UnitQuizScreen() {
   if (result) {
     return (
       <ScreenContainer>
-        <AppText variant="title" style={{ marginBottom: spacing.sm }}>
+        <AppText variant="title" style={{ marginBottom: spacing.md }}>
           Hasil kuis unit
         </AppText>
-        <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-          Skor: {result.score}%
-        </AppText>
-        <AppText variant="body" style={{ marginBottom: spacing.xs }}>
-          Terima kasih sudah mengerjakan latihan ini. Setiap soal membantu kita
-          belajar.
-        </AppText>
-        <AppText variant="caption" style={{ marginBottom: spacing.lg }}>
-          Kuis ini adalah latihan dan tidak mempengaruhi nilai pre-test atau
-          post-test.
-        </AppText>
+        <View
+          style={{
+            backgroundColor: colors.headerDark,
+            backgroundImage: colors.headerGradient,
+            borderRadius: spacing.cardRadius + 4,
+            marginBottom: spacing.lg,
+            padding: spacing.lg,
+            ...shadows.floatingBar,
+          }}
+        >
+          <View
+            style={{
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: spacing.sm,
+            }}
+          >
+            <AppText
+              variant="caption"
+              style={{
+                color: colors.primaryMutedText,
+                fontFamily: 'PlusJakartaSans_700Bold',
+                fontSize: 11,
+                letterSpacing: 0.8,
+                lineHeight: 15,
+                textTransform: 'uppercase',
+              }}
+            >
+              Skor kuis unit
+            </AppText>
+            <View
+              style={{
+                backgroundColor: result.satisfactory
+                  ? colors.successSoft
+                  : colors.goldBadgeBg,
+                borderRadius: spacing.pillRadius,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: 3,
+              }}
+            >
+              <AppText
+                variant="caption"
+                style={{
+                  color: result.satisfactory
+                    ? colors.success
+                    : colors.headerDark,
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
+              >
+                {result.satisfactory ? 'Memuaskan' : 'Perlu diulang'}
+              </AppText>
+            </View>
+          </View>
+          <AppText
+            variant="title"
+            style={{
+              color: colors.surface,
+              fontSize: 40,
+              lineHeight: 46,
+              marginBottom: spacing.sm,
+            }}
+          >
+            {result.score}%
+          </AppText>
+          <ProgressBar
+            fillColor={
+              result.satisfactory
+                ? colors.successBorder
+                : colors.amberProgress
+            }
+            label={`Skor kuis unit ${result.score}%`}
+            progress={result.score}
+            trackColor={colors.trackOnDark}
+          />
+          <AppText
+            variant="body"
+            style={{
+              color: colors.surface,
+              marginTop: spacing.md,
+            }}
+          >
+            Terima kasih sudah mengerjakan latihan ini. Setiap soal membantu
+            kita belajar.
+          </AppText>
+          <AppText
+            variant="caption"
+            style={{
+              color: colors.primaryMutedText,
+              fontSize: 13,
+              lineHeight: 18,
+              marginTop: spacing.xs,
+            }}
+          >
+            Kuis ini adalah latihan dan tidak mempengaruhi nilai pre-test atau
+            post-test.
+          </AppText>
+        </View>
         {result.results.map((item) => (
           <ResultItem
             key={item.question_id}
@@ -303,6 +399,10 @@ export default function UnitQuizScreen() {
               title="Ulangi kuis"
               variant="secondary"
               onPress={repeatQuiz}
+              style={{
+                borderColor: colors.primary,
+                borderWidth: 1.5,
+              }}
             />
           </>
         ) : (
@@ -331,6 +431,10 @@ export default function UnitQuizScreen() {
               title="Ulangi kuis"
               variant="secondary"
               onPress={repeatQuiz}
+              style={{
+                borderColor: colors.primary,
+                borderWidth: 1.5,
+              }}
             />
           </>
         )}
@@ -373,9 +477,42 @@ export default function UnitQuizScreen() {
             {question.question_text}
           </AppText>
           {question.question_format === 'checkbox' ? (
-            <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
-              Pilih semua jawaban yang sesuai.
-            </AppText>
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primaryBorder,
+                borderRadius: spacing.inputRadius,
+                borderWidth: spacing.hairline,
+                flexDirection: 'row',
+                gap: spacing.xs,
+                marginBottom: spacing.md,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.xs,
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'checkmark.square.fill',
+                  android: 'check_box',
+                  web: 'check_box',
+                }}
+                size={18}
+                tintColor={colors.primary}
+              />
+              <AppText
+                variant="caption"
+                style={{
+                  color: colors.primary,
+                  flex: 1,
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  fontSize: 14,
+                  lineHeight: 19,
+                }}
+              >
+                Pilih semua jawaban yang sesuai (bisa lebih dari satu).
+              </AppText>
+            </View>
           ) : null}
           {Object.entries(question.options).map(([letter, label]) => (
             <QuestionOption

@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import {
   finishTest,
   getTestInfo,
@@ -21,12 +22,13 @@ import {
 import { ApiError } from '../../../../../api/client';
 import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
+import { BadgeCelebrationModal } from '../../../../../components/BadgeCelebrationModal';
 import { Button } from '../../../../../components/Button';
 import { CertificateCard } from '../../../../../components/CertificateCard';
 import { ConfirmDialog } from '../../../../../components/ConfirmDialog';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { BadgeItem } from '../../../../../components/HistoryComponents';
 import { LoadingState } from '../../../../../components/LoadingState';
+import { ProgressBar } from '../../../../../components/ProgressBar';
 import { QuestionOption } from '../../../../../components/QuestionOption';
 import { QuestionProgress } from '../../../../../components/QuestionProgress';
 import { ResultItem } from '../../../../../components/ResultItem';
@@ -39,6 +41,7 @@ import {
 } from '../../../../../storage/testAnswers';
 import { recordNewlyIssuedCertificates } from '../../../../../storage/seenCertificates';
 import { colors } from '../../../../../theme/colors';
+import { shadows } from '../../../../../theme/shadows';
 import { spacing } from '../../../../../theme/spacing';
 
 type TestScreenData = {
@@ -498,33 +501,187 @@ export default function TestScreen() {
     return (
       <ScreenContainer>
         {hasNewAchievement ? (
-          <ConfirmDialog
+          <BadgeCelebrationModal
+            badge={newBadge}
+            certificates={newCertificates}
+            onClose={() => setShowCompletionDialog(false)}
             visible={showCompletionDialog}
-            title="Selamat!"
-            message={
-              newBadge && (newCertificates?.module || newCertificates?.milestone)
-                ? `Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana dan sertifikat baru.`
-                : newBadge
-                  ? `Modul ${newBadge.module.title} berhasil diselesaikan. Kamu mendapatkan lencana baru.`
-                  : 'Kamu mendapatkan sertifikat baru.'
-            }
-            primaryLabel="Lihat hasil"
-            onPrimary={() => setShowCompletionDialog(false)}
           />
         ) : null}
-        <AppText variant="title" style={{ marginBottom: spacing.sm }}>
+        <AppText variant="title" style={{ marginBottom: spacing.md }}>
           Hasil {result.type === 'pre' ? 'pre-test' : 'post-test'}
         </AppText>
-        <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-          Skor: {result.score}%
-        </AppText>
-        <AppText variant="body" style={{ marginBottom: spacing.lg }}>
-          {result.appreciation}
-        </AppText>
+        {newBadge ? (
+          <View
+            accessibilityLabel={`Lencana baru diraih: ${newBadge.module.title}`}
+            style={{
+              alignItems: 'center',
+              backgroundColor: colors.goldSoft,
+              borderColor: colors.gold,
+              borderRadius: spacing.cardRadius + 4,
+              borderWidth: 1.5,
+              flexDirection: 'row',
+              gap: spacing.md,
+              marginBottom: spacing.md,
+              padding: spacing.lg,
+              ...shadows.card,
+            }}
+          >
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: colors.headerDark,
+                borderColor: colors.goldRing,
+                borderRadius: 28,
+                borderWidth: 4,
+                height: 56,
+                justifyContent: 'center',
+                width: 56,
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'rosette',
+                  android: 'workspace_premium',
+                  web: 'workspace_premium',
+                }}
+                size={24}
+                tintColor={colors.goldBadgeBg}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: colors.goldBadgeBg,
+                  borderRadius: spacing.pillRadius,
+                  marginBottom: spacing.xxs,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 2,
+                }}
+              >
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: colors.headerDark,
+                    fontFamily: 'PlusJakartaSans_700Bold',
+                    fontSize: 11,
+                    letterSpacing: 0.6,
+                    lineHeight: 15,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Lencana baru diraih
+                </AppText>
+              </View>
+              <AppText
+                variant="heading"
+                style={{
+                  color: colors.headerDark,
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 18,
+                  lineHeight: 24,
+                }}
+              >
+                {newBadge.module.title}
+              </AppText>
+              <AppText
+                variant="caption"
+                style={{
+                  color: colors.warning,
+                  fontSize: 13,
+                  lineHeight: 18,
+                }}
+              >
+                Lencana penyelesaian modul ditambahkan ke koleksimu
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+        <View
+          style={{
+            backgroundColor: colors.headerDark,
+            backgroundImage: colors.headerGradient,
+            borderRadius: spacing.cardRadius + 4,
+            marginBottom: spacing.lg,
+            padding: spacing.lg,
+            ...shadows.floatingBar,
+          }}
+        >
+          <View
+            style={{
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: spacing.xs,
+            }}
+          >
+            <AppText
+              variant="caption"
+              style={{
+                color: colors.primaryMutedText,
+                fontFamily: 'PlusJakartaSans_700Bold',
+                fontSize: 11,
+                letterSpacing: 0.8,
+                lineHeight: 15,
+                textTransform: 'uppercase',
+              }}
+            >
+              {result.type === 'pre' ? 'Skor pre-test' : 'Skor post-test'}
+            </AppText>
+            {result.type === 'post' ? (
+              <View
+                style={{
+                  backgroundColor: colors.glassFillLight,
+                  borderRadius: spacing.pillRadius,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 2,
+                }}
+              >
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: colors.surface,
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontSize: 12,
+                    lineHeight: 16,
+                  }}
+                >
+                  Evaluasi akhir
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+          <AppText
+            variant="title"
+            style={{
+              color: colors.surface,
+              fontSize: 40,
+              lineHeight: 46,
+              marginBottom: spacing.sm,
+            }}
+          >
+            {result.score}%
+          </AppText>
+          <ProgressBar
+            fillColor={colors.amberProgress}
+            label={`Skor ${result.type === 'pre' ? 'pre-test' : 'post-test'} ${result.score}%`}
+            progress={result.score}
+            trackColor={colors.trackOnDark}
+          />
+          <AppText
+            variant="body"
+            style={{
+              color: colors.primarySoft,
+              marginTop: spacing.md,
+            }}
+          >
+            {result.appreciation}
+          </AppText>
+        </View>
         {result.results.map((item) => (
           <ResultItem key={item.question_id} item={item} />
         ))}
-        {newBadge ? <BadgeItem badge={newBadge} /> : null}
         {newCertificates?.module ? (
           <CertificateCard
             certificate={newCertificates.module}
@@ -666,9 +823,42 @@ export default function TestScreen() {
               {question.question_text}
             </AppText>
             {question.question_format === 'checkbox' ? (
-              <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
-                Pilih semua jawaban yang sesuai.
-              </AppText>
+              <View
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                  borderRadius: spacing.inputRadius,
+                  borderWidth: spacing.hairline,
+                  flexDirection: 'row',
+                  gap: spacing.xs,
+                  marginBottom: spacing.md,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.xs,
+                }}
+              >
+                <SymbolView
+                  name={{
+                    ios: 'checkmark.square.fill',
+                    android: 'check_box',
+                    web: 'check_box',
+                  }}
+                  size={18}
+                  tintColor={colors.primary}
+                />
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: colors.primary,
+                    flex: 1,
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontSize: 14,
+                    lineHeight: 19,
+                  }}
+                >
+                  Pilih semua jawaban yang sesuai (bisa lebih dari satu).
+                </AppText>
+              </View>
             ) : null}
             {Object.entries(question.options).map(([letter, label]) => (
               <QuestionOption

@@ -614,4 +614,149 @@ assertEqual(
   'Detail Modul header scrolls away on both Materi and Forum tabs'
 );
 
+// Forum labels, dropdown, Beranda layout, and Unit navigation checks
+const moduleForumSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'ModuleForum.tsx'),
+  'utf8'
+);
+assertEqual(
+  moduleForumSource.includes('Mulai Percakapan') &&
+    !moduleForumSource.includes('Buat topik'),
+  true,
+  'Forum uses Mulai Percakapan instead of Buat topik'
+);
+assertEqual(
+  moduleForumSource.includes('Tautkan ke unit (opsional)') &&
+    moduleForumSource.includes('unitDropdownOpen'),
+  true,
+  'Forum renders unit link selector as a dropdown'
+);
+
+const unitScreenSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'units', '[unitId].tsx'),
+  'utf8'
+);
+assertEqual(
+  unitScreenSource.includes('MaroonHeaderBanner') &&
+    unitScreenSource.includes('<ScrollView') &&
+    unitScreenSource.includes('onBack={handleBack}') &&
+    unitScreenSource.includes('Kerjakan kuis'),
+  true,
+  'Unit screen uses scrollable MaroonHeaderBanner with back navigation and bottom action bar'
+);
+
+assertEqual(
+  !timelineStepSource.includes('Pelajari ulang') &&
+    timelineStepSource.includes('{canPress ? ('),
+  true,
+  'Timeline step omits Pelajari ulang button while keeping completed unit card pressable'
+);
+
+const resultItemSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'ResultItem.tsx'),
+  'utf8'
+);
+assertEqual(
+  resultItemSource.includes('colors.danger') &&
+    resultItemSource.includes('colors.success') &&
+    resultItemSource.includes('Pembahasan'),
+  true,
+  'ResultItem uses red/green status colors and highlighted answer/explanation blocks'
+);
+
+const quizScreenSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'units', '[unitId]', 'quiz.tsx'),
+  'utf8'
+);
+assertEqual(
+  quizScreenSource.includes('Skor kuis unit') &&
+    quizScreenSource.includes('borderColor: colors.primary'),
+  true,
+  'Unit quiz result highlights score card and adds outline to Ulangi kuis button'
+);
+
+const homeScreenSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', '(tabs)', 'home.tsx'),
+  'utf8'
+);
+assertEqual(
+  homeScreenSource.includes('HomeGreetingHeader') &&
+    homeScreenSource.includes('Progres belajar:') &&
+    !homeScreenSource.includes('MaroonSheetHeader'),
+  true,
+  'Beranda uses light greeting header and matches visual layout'
+);
+
+const certificateDetailSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'certificates', '[certificateId].tsx'),
+  'utf8'
+);
+assertEqual(
+  certificateDetailSource.includes('title="Bagikan"') &&
+    certificateDetailSource.includes('borderColor: colors.primary'),
+  true,
+  'Certificate detail Bagikan button has maroon outline'
+);
+
+const testScreenSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'modules', '[moduleId]', 'tests', '[type].tsx'),
+  'utf8'
+);
+const badgeCelebrationSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'BadgeCelebrationModal.tsx'),
+  'utf8'
+);
+assertEqual(
+  testScreenSource.includes('BadgeCelebrationModal') &&
+    !testScreenSource.includes('title="Selamat!"') &&
+    !badgeCelebrationSource.includes('Selamat!') &&
+    badgeCelebrationSource.includes('ConfettiPiece'),
+  true,
+  'Post-test shows badge celebration modal with confetti instead of Selamat popup'
+);
+assertEqual(
+  testScreenSource.indexOf('Lencana baru diraih') > -1 &&
+    testScreenSource.indexOf('Lencana baru diraih') <
+      testScreenSource.indexOf('{result.score}%'),
+  true,
+  'Post-test result places highlighted badge card above highlighted score card'
+);
+
+const buttonSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'Button.tsx'),
+  'utf8'
+);
+assertEqual(
+  buttonSource.includes("variant === 'secondary'") &&
+    buttonSource.includes('colors.primary') &&
+    buttonSource.includes('borderWidth'),
+  true,
+  'Secondary buttons have maroon outline by default'
+);
+
+const questionOptionSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'QuestionOption.tsx'),
+  'utf8'
+);
+assertEqual(
+  questionOptionSource.includes('accessibilityRole="checkbox"') &&
+    questionOptionSource.includes('accessibilityRole="radio"'),
+  true,
+  'QuestionOption distinguishes checkbox UI from multiple-choice radio UI'
+);
+
+const moduleHistorySource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'history', '[moduleId].tsx'),
+  'utf8'
+);
+assertEqual(
+  !moduleHistorySource.includes('Perbandingan skor') &&
+    !moduleHistorySource.includes('Progres unit') &&
+    moduleHistorySource.includes('Rekap unit') &&
+    moduleHistorySource.indexOf('Semua pengerjaan') <
+      moduleHistorySource.indexOf('>Selisih<'),
+  true,
+  'Module history removes Perbandingan skor, puts Selisih after Semua pengerjaan, and uses Rekap unit box'
+);
+
 console.log('Client feature regression checks passed.');

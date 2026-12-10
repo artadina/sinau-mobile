@@ -250,57 +250,16 @@ export function ModuleTimelineStep({
         </AppText>
       ) : null}
 
-      {isCompletedUnit && onPress ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <Pressable
-            accessibilityHint="Buka kembali materi unit untuk dipelajari ulang"
-            accessibilityLabel={`Pelajari ulang ${step.title}`}
-            accessibilityRole="button"
-            onPress={onPress}
-            style={({ pressed }) => ({
-              alignItems: 'center',
-              alignSelf: 'flex-start',
-              backgroundColor: colors.primarySoft,
-              borderColor: colors.primaryBorder,
-              borderRadius: spacing.pillRadius,
-              borderWidth: spacing.hairline,
-              flexDirection: 'row',
-              gap: spacing.xxs,
-              justifyContent: 'center',
-              minHeight: spacing.tapMin,
-              opacity: pressed ? 0.85 : 1,
-              paddingHorizontal: spacing.md,
-            })}
-          >
-            <SymbolView
-              name={{
-                ios: 'arrow.counterclockwise',
-                android: 'replay',
-                web: 'replay',
-              }}
-              size={spacing.md}
-              tintColor={colors.primary}
-            />
-            <AppText
-              variant="caption"
-              style={{
-                color: colors.primary,
-                fontFamily: 'PlusJakartaSans_700Bold',
-              }}
-            >
-              Pelajari ulang
-            </AppText>
-          </Pressable>
-          <AppText
-            variant="caption"
-            style={{
-              color: colors.textMuted,
-              marginTop: spacing.xxs,
-            }}
-          >
-            Kamu bisa mengulang materi kapan saja.
-          </AppText>
-        </View>
+      {isCompletedUnit ? (
+        <AppText
+          variant="caption"
+          style={{
+            color: colors.textMuted,
+            marginTop: spacing.xs,
+          }}
+        >
+          Kamu bisa mengulang materi kapan saja.
+        </AppText>
       ) : null}
     </View>
   );
@@ -351,9 +310,13 @@ export function ModuleTimelineStep({
       </View>
 
       <View style={{ flex: 1, paddingBottom: isLast ? 0 : spacing.md }}>
-        {canPress && !isCompletedUnit ? (
+        {canPress ? (
           <Pressable
-            accessibilityHint={`Buka ${step.title}`}
+            accessibilityHint={
+              isCompletedUnit
+                ? `Buka kembali ${step.title} untuk dipelajari ulang`
+                : `Buka ${step.title}`
+            }
             accessibilityLabel={`${step.title}, ${meta.label}`}
             accessibilityRole="button"
             onPress={onPress}

@@ -1,4 +1,5 @@
 import { Pressable, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { AppText } from './AppText';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -20,11 +21,72 @@ export function QuestionOption({
   disabled = false,
   onPress,
 }: QuestionOptionProps) {
+  if (multiSelect) {
+    return (
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Pilihan ${letter}: ${label}${selected ? ', dicentang' : ''}`}
+        accessibilityState={{ checked: selected, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          alignItems: 'center',
+          backgroundColor: selected ? colors.primarySoft : colors.surface,
+          borderColor: selected ? colors.primary : colors.border,
+          borderRadius: spacing.inputRadius,
+          borderWidth: selected ? 1.5 : spacing.hairline,
+          flexDirection: 'row',
+          marginBottom: spacing.sm,
+          minHeight: spacing.buttonHeight,
+          opacity: pressed && !disabled ? 0.88 : disabled ? 0.65 : 1,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+        })}
+      >
+        <View
+          accessible={false}
+          style={{
+            alignItems: 'center',
+            backgroundColor: selected ? colors.primary : colors.surface,
+            borderColor: selected ? colors.primary : colors.textMuted,
+            borderRadius: 7,
+            borderWidth: 2,
+            height: spacing.checkboxSize + 2,
+            justifyContent: 'center',
+            marginRight: spacing.md,
+            width: spacing.checkboxSize + 2,
+          }}
+        >
+          {selected ? (
+            <SymbolView
+              name={{
+                ios: 'checkmark',
+                android: 'check',
+                web: 'check',
+              }}
+              size={16}
+              tintColor={colors.surface}
+            />
+          ) : null}
+        </View>
+        <AppText variant="body" style={{ flex: 1 }}>
+          <AppText
+            variant="bodyStrong"
+            style={{ color: selected ? colors.primary : colors.textMuted }}
+          >
+            {letter}.{' '}
+          </AppText>
+          {label}
+        </AppText>
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="radio"
       accessibilityLabel={`Pilihan ${letter}: ${label}${selected ? ', dipilih' : ''}`}
-      accessibilityState={{ disabled, selected }}
+      accessibilityState={{ checked: selected, disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -69,11 +131,6 @@ export function QuestionOption({
           style={{ color: colors.primary, marginLeft: spacing.xs }}
         >
           ✓ Dipilih
-        </AppText>
-      ) : null}
-      {multiSelect && !selected ? (
-        <AppText variant="caption" style={{ marginLeft: spacing.xs }}>
-          Pilih
         </AppText>
       ) : null}
     </Pressable>

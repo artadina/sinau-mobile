@@ -11,6 +11,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { useApiData } from '../../../hooks/useApiData';
+import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import {
   downloadCertificatePdfToPickedDirectory,
@@ -142,6 +143,10 @@ export default function CertificateDetailScreen() {
             loading={isOpening}
             disabled={isDownloading || isSharing}
             onPress={() => void openPdf()}
+            style={{
+              borderColor: colors.primary,
+              borderWidth: 1.5,
+            }}
           />
         ) : null}
         <Button
@@ -150,6 +155,10 @@ export default function CertificateDetailScreen() {
           loading={isSharing}
           disabled={isDownloading || isOpening}
           onPress={() => void sharePdf()}
+          style={{
+            borderColor: colors.primary,
+            borderWidth: 1.5,
+          }}
         />
       </View>
       {actionMessage ? (

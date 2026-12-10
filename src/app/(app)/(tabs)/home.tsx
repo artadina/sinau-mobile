@@ -1,7 +1,9 @@
 import { useCallback, type ComponentProps } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { getCertificates } from '../../../api/certificates';
 import {
   getHomeData,
@@ -20,15 +22,15 @@ import { ContinueCard } from '../../../components/ContinueCard';
 import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
-import { MaroonSheetHeader } from '../../../components/MaroonSheetHeader';
 import { ModuleCard } from '../../../components/ModuleCard';
-import { Card } from '../../../components/Card';
 import { ProgressBar } from '../../../components/ProgressBar';
 import { AppText } from '../../../components/AppText';
 import { useApiData } from '../../../hooks/useApiData';
 import { colors } from '../../../theme/colors';
+import { shadows } from '../../../theme/shadows';
 import { spacing } from '../../../theme/spacing';
 import type { CertificateRecord } from '../../../utils/certificates';
+import { clampProgressPercentage } from '../../../utils/moduleProgress';
 
 type HomeScreenData = {
   home: HomeData;
@@ -36,8 +38,43 @@ type HomeScreenData = {
   certificates: CertificateRecord[];
   progress: ProgressModule[];
   completedModuleCount: number;
+  overallProgress: number;
   scoreProgress: ModuleHistory | null;
 };
+
+type SymbolName = ComponentProps<typeof SymbolView>['name'];
+
+function getInitial(name?: string | null) {
+  const trimmed = name?.trim();
+  if (!trimmed) return 'S';
+  return trimmed.charAt(0).toUpperCase();
+}
+
+function computeOverallProgress(
+  progress: ProgressModule[],
+  modules: ModuleSummary[]
+) {
+  const totals = progress.reduce(
+    (acc, item) => ({
+      completed: acc.completed + item.units_completed,
+      total: acc.total + item.units_total,
+    }),
+    { completed: 0, total: 0 }
+  );
+  if (totals.total > 0) {
+    return clampProgressPercentage(
+      Math.round((totals.completed / totals.total) * 100)
+    );
+  }
+  if (modules.length > 0) {
+    const sum = modules.reduce(
+      (acc, item) => acc + clampProgressPercentage(item.progress_percentage),
+      0
+    );
+    return clampProgressPercentage(Math.round(sum / modules.length));
+  }
+  return 0;
+}
 
 function getLatestScoreProgress(
   completedHistories: {
@@ -86,38 +123,190 @@ function scoreDifferenceLabel(value: number) {
   return 'Nilai tetap';
 }
 
+function HomeGreetingHeader({
+  name,
+  overallProgress,
+}: {
+  name?: string | null;
+  overallProgress: number | null;
+}) {
+  const displayName = name?.trim() || 'Pelajar';
+
+  return (
+    <View
+      style={{
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: spacing.sm,
+        marginBottom: spacing.lg,
+      }}
+    >
+      <Pressable
+        accessibilityHint="Buka halaman Profil"
+        accessibilityLabel={`Profil ${displayName}`}
+        accessibilityRole="button"
+        onPress={() => router.push('/(app)/(tabs)/profile')}
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.85 : 1,
+          position: 'relative',
+        })}
+      >
+        <View
+          style={{
+            alignItems: 'center',
+            backgroundColor: colors.headerLight,
+            borderRadius: 24,
+            height: 48,
+            justifyContent: 'center',
+            width: 48,
+          }}
+        >
+          <AppText
+            variant="heading"
+            style={{
+              color: colors.surface,
+              fontFamily: 'PlusJakartaSans_700Bold',
+              fontSize: 20,
+              lineHeight: 24,
+            }}
+          >
+            {getInitial(name)}
+          </AppText>
+        </View>
+        <View
+          style={{
+            backgroundColor: colors.goldBadgeBg,
+            borderColor: colors.screenBackground,
+            borderRadius: 6,
+            borderWidth: 2,
+            bottom: 0,
+            height: 12,
+            position: 'absolute',
+            right: 0,
+            width: 12,
+          }}
+        />
+      </Pressable>
+
+      <View style={{ flex: 1 }}>
+        <AppText
+          numberOfLines={1}
+          variant="title"
+          style={{
+            color: colors.headerDark,
+            fontSize: 21,
+            lineHeight: 27,
+          }}
+        >
+          Halo, {displayName}
+        </AppText>
+        {overallProgress !== null ? (
+          <View
+            style={{
+              alignItems: 'center',
+              flexDirection: 'row',
+              gap: 6,
+              marginTop: 2,
+            }}
+          >
+            <SymbolView
+              name={{
+                ios: 'chart.bar.fill',
+                android: 'bar_chart',
+                web: 'bar_chart',
+              }}
+              size={14}
+              tintColor={colors.textMuted}
+            />
+            <AppText
+              variant="caption"
+              style={{
+                color: colors.textMuted,
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              Progres belajar: {overallProgress}%
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function HomeMetricCard({
   label,
   value,
   symbol,
+  borderColor,
+  iconBgColor,
+  iconTintColor,
   onPress,
 }: {
   label: string;
   value: number;
-  symbol: ComponentProps<typeof SymbolView>['name'];
+  symbol: SymbolName;
+  borderColor: string;
+  iconBgColor: string;
+  iconTintColor: string;
   onPress?: () => void;
 }) {
-  const content = (
-    <Card style={{ flex: 1, marginBottom: 0 }}>
+  const card = (
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderColor,
+        borderRadius: 22,
+        borderWidth: spacing.hairline,
+        flex: 1,
+        padding: spacing.lg,
+        ...shadows.card,
+      }}
+    >
       <View
         accessible={false}
         style={{
-          alignItems: 'center',
+          alignItems: 'flex-start',
           flexDirection: 'row',
           justifyContent: 'space-between',
+          marginBottom: spacing.xs,
         }}
       >
-        <View style={{ flexShrink: 1 }}>
-          <AppText variant="metric">{value}</AppText>
-          <AppText variant="caption">{label}</AppText>
+        <AppText
+          variant="metric"
+          style={{
+            color: colors.headerDark,
+            fontSize: 32,
+            lineHeight: 38,
+          }}
+        >
+          {value}
+        </AppText>
+        <View
+          style={{
+            alignItems: 'center',
+            backgroundColor: iconBgColor,
+            borderRadius: 18,
+            height: 36,
+            justifyContent: 'center',
+            width: 36,
+          }}
+        >
+          <SymbolView name={symbol} size={17} tintColor={iconTintColor} />
         </View>
-        <SymbolView
-          name={symbol}
-          size={spacing.iconSize}
-          tintColor={colors.primary}
-        />
       </View>
-    </Card>
+      <AppText
+        variant="caption"
+        style={{
+          color: colors.textMuted,
+          fontSize: 14,
+          lineHeight: 19,
+        }}
+      >
+        {label}
+      </AppText>
+    </View>
   );
 
   return onPress ? (
@@ -126,12 +315,12 @@ function HomeMetricCard({
       accessibilityRole="button"
       accessibilityHint="Buka halaman Pencapaian"
       onPress={onPress}
-      style={{ flex: 1 }}
+      style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.88 : 1 })}
     >
-      {content}
+      {card}
     </Pressable>
   ) : (
-    <View style={{ flex: 1 }}>{content}</View>
+    <View style={{ flex: 1 }}>{card}</View>
   );
 }
 
@@ -152,90 +341,283 @@ function ScoreProgressCard({
       accessibilityLabel="Perkembangan nilai"
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+      style={({ pressed }) => ({
+        marginBottom: spacing.xl,
+        opacity: pressed ? 0.9 : 1,
+      })}
     >
-      <Card>
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: spacing.sheetRadius,
+          borderWidth: spacing.hairline,
+          padding: spacing.lg,
+          ...shadows.card,
+        }}
+      >
         <View
           style={{
             alignItems: 'center',
             flexDirection: 'row',
             justifyContent: 'space-between',
-            marginBottom: spacing.xxs,
+            marginBottom: spacing.xs,
           }}
         >
-          <AppText variant="caption" style={{ color: colors.rose }}>
+          <AppText
+            variant="caption"
+            style={{
+              color: colors.roseAccent,
+              fontFamily: 'PlusJakartaSans_700Bold',
+              fontSize: 12,
+              letterSpacing: 0.8,
+              lineHeight: 16,
+              textTransform: 'uppercase',
+            }}
+          >
             RINGKASAN
           </AppText>
-          <AppText variant="caption" style={{ color: colors.primary }}>
-            Lihat riwayat →
-          </AppText>
+          <View
+            accessible={false}
+            style={{ flexDirection: 'row', gap: 4 }}
+          >
+            <View
+              style={{
+                backgroundColor: colors.headerDark,
+                borderRadius: 3,
+                height: 6,
+                width: 6,
+              }}
+            />
+            <View
+              style={{
+                backgroundColor: colors.headerDark,
+                borderRadius: 3,
+                height: 6,
+                width: 6,
+              }}
+            />
+            <View
+              style={{
+                backgroundColor: colors.headerDark,
+                borderRadius: 3,
+                height: 6,
+                width: 6,
+              }}
+            />
+          </View>
         </View>
-        <AppText variant="bodyStrong" style={{ marginBottom: spacing.sm }}>
+
+        <AppText
+          variant="heading"
+          style={{
+            color: colors.headerDark,
+            fontFamily: 'PlusJakartaSans_700Bold',
+            fontSize: 20,
+            lineHeight: 26,
+            marginBottom: spacing.md,
+          }}
+        >
           Perkembangan nilai
         </AppText>
-      {completedModuleCount === 0 ? (
-        <AppText variant="body">
-          Selesaikan satu modul untuk melihat perkembangan nilaimu
-        </AppText>
-      ) : scoreProgress === null || comparison === undefined ? (
-        <AppText variant="body">
-          Nilai modul yang tuntas belum tersedia.
-        </AppText>
-      ) : (
-        <View>
-          <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
-            {scoreProgress.module.title}
+
+        {completedModuleCount === 0 ? (
+          <AppText variant="body" style={{ color: colors.textMuted }}>
+            Selesaikan satu modul untuk melihat perkembangan nilaimu.
           </AppText>
-          {typeof comparison.pre_score === 'number' &&
-          typeof comparison.post_score === 'number' ? (
-            <View style={{ gap: spacing.sm }}>
-              <View>
-                <AppText variant="caption" style={{ marginBottom: spacing.xxs }}>
-                  Pre-test · {formatScore(comparison.pre_score)} poin
-                </AppText>
-                <ProgressBar
-                  label={`Skor Pre-test ${formatScore(comparison.pre_score)} poin`}
-                  progress={comparison.pre_score}
-                />
-              </View>
-              <View>
-                <AppText variant="caption" style={{ marginBottom: spacing.xxs }}>
-                  Post-test · {formatScore(comparison.post_score)} poin
-                </AppText>
-                <ProgressBar
-                  fillColor={colors.success}
-                  label={`Skor Post-test ${formatScore(comparison.post_score)} poin`}
-                  progress={comparison.post_score}
-                />
-              </View>
-            </View>
-          ) : (
-            <AppText variant="body">
-              Nilai pre-test atau post-test belum tersedia untuk modul ini.
-            </AppText>
-          )}
-          {typeof comparison.score_difference === 'number' ? (
+        ) : scoreProgress === null || comparison === undefined ? (
+          <AppText variant="body" style={{ color: colors.textMuted }}>
+            Nilai modul yang tuntas belum tersedia.
+          </AppText>
+        ) : (
+          <View>
             <AppText
-              variant="bodyStrong"
-              style={{ marginTop: spacing.sm }}
+              variant="caption"
+              style={{
+                color: colors.textMuted,
+                fontSize: 13,
+                lineHeight: 18,
+                marginBottom: spacing.md,
+              }}
             >
-              {scoreDifferenceLabel(comparison.score_difference)}
+              {scoreProgress.module.title}
             </AppText>
-          ) : typeof comparison.pre_score === 'number' &&
+            {typeof comparison.pre_score === 'number' &&
             typeof comparison.post_score === 'number' ? (
-            <AppText variant="caption" style={{ marginTop: spacing.sm }}>
-              Selisih nilai belum tersedia.
-            </AppText>
-          ) : null}
-        </View>
-      )}
-      </Card>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <AppText
+                    variant="caption"
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 13,
+                      lineHeight: 18,
+                      marginBottom: spacing.xs,
+                    }}
+                  >
+                    Pre-test
+                  </AppText>
+                  <ProgressBar
+                    fillColor={colors.roseAccent}
+                    label={`Skor Pre-test ${formatScore(comparison.pre_score)} poin`}
+                    progress={comparison.pre_score}
+                    trackColor={colors.primarySoft}
+                  />
+                  <AppText
+                    variant="metric"
+                    style={{
+                      color: colors.headerDark,
+                      fontSize: 24,
+                      lineHeight: 30,
+                      marginTop: spacing.xs,
+                    }}
+                  >
+                    {formatScore(comparison.pre_score)}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Poin awal
+                  </AppText>
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <AppText
+                    variant="caption"
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 13,
+                      lineHeight: 18,
+                      marginBottom: spacing.xs,
+                    }}
+                  >
+                    Post-test
+                  </AppText>
+                  <ProgressBar
+                    fillColor={colors.amberProgress}
+                    label={`Skor Post-test ${formatScore(comparison.post_score)} poin`}
+                    progress={comparison.post_score}
+                    trackColor={colors.goldSoft}
+                  />
+                  <AppText
+                    variant="metric"
+                    style={{
+                      color: colors.headerDark,
+                      fontSize: 24,
+                      lineHeight: 30,
+                      marginTop: spacing.xs,
+                    }}
+                  >
+                    {formatScore(comparison.post_score)}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    Poin akhir
+                  </AppText>
+                </View>
+              </View>
+            ) : (
+              <AppText variant="body" style={{ color: colors.textMuted }}>
+                Nilai pre-test atau post-test belum tersedia untuk modul ini.
+              </AppText>
+            )}
+            {typeof comparison.score_difference === 'number' ? (
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  marginTop: spacing.md,
+                }}
+              >
+                <AppText
+                  variant="bodyStrong"
+                  style={{ color: colors.headerDark, fontSize: 15 }}
+                >
+                  {scoreDifferenceLabel(comparison.score_difference)}
+                </AppText>
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: colors.primary,
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontSize: 13,
+                  }}
+                >
+                  Lihat riwayat →
+                </AppText>
+              </View>
+            ) : typeof comparison.pre_score === 'number' &&
+              typeof comparison.post_score === 'number' ? (
+              <AppText variant="caption" style={{ marginTop: spacing.sm }}>
+                Selisih nilai belum tersedia.
+              </AppText>
+            ) : null}
+          </View>
+        )}
+      </View>
     </Pressable>
+  );
+}
+
+function HomeBackgroundDecor() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        bottom: 0,
+        left: 0,
+        position: 'absolute',
+        right: 0,
+        top: 0,
+      }}
+    >
+      <View
+        style={{
+          backgroundColor: colors.screenGlowPink,
+          borderRadius: 140,
+          height: 260,
+          position: 'absolute',
+          right: -90,
+          top: -60,
+          width: 260,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: colors.screenGlowPink,
+          borderRadius: 120,
+          bottom: 120,
+          height: 220,
+          left: -90,
+          position: 'absolute',
+          width: 220,
+        }}
+      />
+    </View>
   );
 }
 
 export default function HomeScreen() {
   const { user } = useAuth();
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('dark');
+    }, [])
+  );
+
   const load = useCallback(async (): Promise<HomeScreenData> => {
     const [home, modules, certificates, progress] = await Promise.all([
       getHomeData(),
@@ -261,6 +643,7 @@ export default function HomeScreen() {
       certificates,
       progress,
       completedModuleCount: completedModules.length,
+      overallProgress: computeOverallProgress(progress, modules),
       scoreProgress: getLatestScoreProgress(completedHistories),
     };
   }, []);
@@ -268,10 +651,18 @@ export default function HomeScreen() {
 
   if (state.status === 'loading') {
     return (
-      <MaroonSheetHeader
-        eyebrow="Selamat datang"
-        title={`Halo, ${user?.name ?? ''}`}
+      <SafeAreaView
+        edges={['top']}
+        style={{
+          backgroundColor: colors.screenBackground,
+          backgroundImage: colors.screenGradient,
+          flex: 1,
+        }}
       >
+        <HomeBackgroundDecor />
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md }}>
+          <HomeGreetingHeader name={user?.name} overallProgress={null} />
+        </View>
         <View
           style={{
             flex: 1,
@@ -281,16 +672,24 @@ export default function HomeScreen() {
         >
           <LoadingState />
         </View>
-      </MaroonSheetHeader>
+      </SafeAreaView>
     );
   }
 
   if (state.status === 'error') {
     return (
-      <MaroonSheetHeader
-        eyebrow="Selamat datang"
-        title={`Halo, ${user?.name ?? ''}`}
+      <SafeAreaView
+        edges={['top']}
+        style={{
+          backgroundColor: colors.screenBackground,
+          backgroundImage: colors.screenGradient,
+          flex: 1,
+        }}
       >
+        <HomeBackgroundDecor />
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md }}>
+          <HomeGreetingHeader name={user?.name} overallProgress={null} />
+        </View>
         <View
           style={{
             flex: 1,
@@ -301,12 +700,16 @@ export default function HomeScreen() {
         >
           <ErrorState message={state.message} onRetry={retry} />
         </View>
-      </MaroonSheetHeader>
+      </SafeAreaView>
     );
   }
 
   const header = (
     <View>
+      <HomeGreetingHeader
+        name={user?.name}
+        overallProgress={state.data.overallProgress}
+      />
       {/* FR-L14, AC-17: unit terakhir, jumlah unit, dan progres modul dari server. */}
       <ContinueCard
         continueLearning={state.data.home.continue_learning}
@@ -321,33 +724,39 @@ export default function HomeScreen() {
       <View
         style={{
           flexDirection: 'row',
-          gap: spacing.sm,
-          marginBottom: spacing.md,
+          gap: spacing.md,
+          marginBottom: spacing.lg,
         }}
       >
         <HomeMetricCard
+          borderColor={colors.metricCheckBorder}
+          iconBgColor={colors.primarySoft}
+          iconTintColor={colors.headerLight}
           label="Modul selesai"
-          value={state.data.completedModuleCount}
           symbol={{
-            ios: 'checkmark.seal.fill',
-            android: 'task_alt',
-            web: 'task_alt',
+            ios: 'checkmark',
+            android: 'check',
+            web: 'check',
           }}
+          value={state.data.completedModuleCount}
         />
         <HomeMetricCard
+          borderColor={colors.metricAccentBorder}
+          iconBgColor={colors.goldSoft}
+          iconTintColor={colors.warning}
           label="Sertifikat diraih"
-          value={state.data.certificates.length}
-          symbol={{
-            ios: 'rosette',
-            android: 'workspace_premium',
-            web: 'workspace_premium',
-          }}
           onPress={() =>
             router.push({
               pathname: '/(app)/(tabs)/achievements',
               params: { tab: 'certificates' },
             })
           }
+          symbol={{
+            ios: 'rosette',
+            android: 'workspace_premium',
+            web: 'workspace_premium',
+          }}
+          value={state.data.certificates.length}
         />
       </View>
       {/* FR-L24, FR-L25, FR-L26, AC-28, AC-30: nilai hanya dari API pemilik token. */}
@@ -356,22 +765,35 @@ export default function HomeScreen() {
         onPress={() => router.push('/(app)/(tabs)/history')}
         scoreProgress={state.data.scoreProgress}
       />
-      <AppText variant="heading" style={{ marginBottom: spacing.md }}>
+      <AppText
+        variant="heading"
+        style={{
+          color: colors.headerDark,
+          fontFamily: 'PlusJakartaSans_700Bold',
+          marginBottom: spacing.md,
+        }}
+      >
         Daftar modul
       </AppText>
     </View>
   );
 
   return (
-    <MaroonSheetHeader
-      eyebrow="Selamat datang"
-      title={`Halo, ${user?.name ?? ''}`}
+    <SafeAreaView
+      edges={['top']}
+      style={{
+        backgroundColor: colors.screenBackground,
+        backgroundImage: colors.screenGradient,
+        flex: 1,
+      }}
     >
+      <HomeBackgroundDecor />
       {/* FR-L08, FR-L14: data progres dan unit lanjutan berasal dari server. */}
       <FlatList
         contentContainerStyle={{
-          padding: spacing.xl,
           paddingBottom: spacing.tabBarClearance,
+          paddingHorizontal: spacing.xl,
+          paddingTop: spacing.md,
         }}
         data={state.data.modules}
         keyExtractor={(item) => String(item.id)}
@@ -385,6 +807,6 @@ export default function HomeScreen() {
         renderItem={({ item }) => <ModuleCard module={item} />}
         showsVerticalScrollIndicator={false}
       />
-    </MaroonSheetHeader>
+    </SafeAreaView>
   );
 }
