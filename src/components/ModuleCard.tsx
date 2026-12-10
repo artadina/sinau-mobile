@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { BASE_URL } from '../api/client';
 import type { ModuleSummary } from '../api/learning';
 import { colors } from '../theme/colors';
+import { shadows } from '../theme/shadows';
 import { spacing } from '../theme/spacing';
-import { clampProgressPercentage } from '../utils/moduleProgress';
 import { formatDuration } from '../utils/formatDuration';
+import { getModuleLearningState } from '../utils/moduleFilter';
+import { clampProgressPercentage } from '../utils/moduleProgress';
 import { AppText } from './AppText';
-import { Card } from './Card';
-import { ModuleProgressSummary } from './ModuleProgressSummary';
+import { ProgressBar } from './ProgressBar';
 
 function coverUri(cover: string) {
   if (cover.startsWith('http://') || cover.startsWith('https://')) {
@@ -22,13 +24,54 @@ function coverUri(cover: string) {
 export function ModuleCard({ module }: { module: ModuleSummary }) {
   const [coverFailed, setCoverFailed] = useState(false);
   const progressValue = clampProgressPercentage(module.progress_percentage);
+  const learningState = getModuleLearningState(module);
+  const isInProgress = learningState === 'in_progress';
+  const isCompleted = learningState === 'completed';
+
+  const cardBackground = isInProgress
+    ? colors.headerDark
+    : isCompleted
+      ? colors.primarySoft
+      : colors.surface;
+  const cardBorder = isInProgress
+    ? colors.headerDark
+    : isCompleted
+      ? colors.primaryBorder
+      : colors.border;
+  const titleColor = isInProgress ? colors.surface : colors.text;
+  const mutedColor = isInProgress ? colors.primaryMutedText : colors.textMuted;
+  const progressFillColor = isInProgress ? colors.gold : colors.primary;
+  const progressTrackColor = isInProgress
+    ? colors.trackOnDark
+    : isCompleted
+      ? colors.primaryBorder
+      : colors.border;
+  const arrowBgColor = isInProgress
+    ? colors.surface
+    : isCompleted
+      ? colors.headerDark
+      : colors.primarySoft;
+  const arrowTintColor = isInProgress
+    ? colors.headerDark
+    : isCompleted
+      ? colors.surface
+      : colors.primary;
+
+  const progressLabel =
+    module.progress?.position_label?.trim() ||
+    (isCompleted
+      ? `${module.active_unit_count} unit tuntas`
+      : `${module.active_unit_count} unit`);
 
   return (
     <Pressable
       accessibilityHint="Buka detail modul"
-      accessibilityLabel={`${module.title}, progres ${progressValue}%, ${module.progress.position_label}`}
+      accessibilityLabel={`${module.title}, progres ${progressValue}%, ${progressLabel}`}
       accessibilityRole="button"
-      style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+      style={({ pressed }) => ({
+        marginBottom: spacing.md,
+        opacity: pressed ? 0.9 : 1,
+      })}
       onPress={() =>
         router.push({
           pathname: '/modules/[moduleId]',
@@ -36,51 +79,207 @@ export function ModuleCard({ module }: { module: ModuleSummary }) {
         })
       }
     >
-      <Card style={{ padding: spacing.sm }}>
-        {module.cover && !coverFailed ? (
-          <Image
-            accessibilityLabel={`Sampul ${module.title}`}
-            contentFit="cover"
-            source={coverUri(module.cover)}
-            style={{
-              backgroundColor: colors.primarySoft,
-              borderRadius: spacing.inputRadius,
-              height: spacing.coverHeight,
-              width: '100%',
-            }}
-            onError={() => setCoverFailed(true)}
-          />
-        ) : (
+      <View
+        style={{
+          backgroundColor: cardBackground,
+          borderColor: cardBorder,
+          borderRadius: spacing.cardRadius,
+          borderWidth: spacing.hairline,
+          padding: spacing.lg,
+          ...shadows.card,
+        }}
+      >
+        <View
+          style={{
+            alignItems: 'center',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: spacing.md,
+          }}
+        >
           <View
-            accessibilityLabel="Sampul belum tersedia"
             style={{
               alignItems: 'center',
-              backgroundColor: colors.primarySoft,
-              borderRadius: spacing.inputRadius,
-              height: spacing.coverHeight,
-              justifyContent: 'center',
+              flex: 1,
+              flexDirection: 'row',
+              gap: spacing.sm,
             }}
           >
-            <AppText variant="caption">Sampul belum tersedia</AppText>
+            {module.cover && !coverFailed ? (
+              <Image
+                accessibilityLabel={`Sampul ${module.title}`}
+                contentFit="cover"
+                source={coverUri(module.cover)}
+                style={{
+                  backgroundColor: colors.surface,
+                  borderRadius: spacing.inputRadius,
+                  height: 44,
+                  width: 44,
+                }}
+                onError={() => setCoverFailed(true)}
+              />
+            ) : (
+              <View
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: isInProgress
+                    ? colors.surface
+                    : isCompleted
+                      ? colors.surface
+                      : colors.primarySoft,
+                  borderRadius: spacing.inputRadius,
+                  height: 44,
+                  justifyContent: 'center',
+                  width: 44,
+                }}
+              >
+                <SymbolView
+                  name={{
+                    ios: 'book.closed.fill',
+                    android: 'menu_book',
+                    web: 'menu_book',
+                  }}
+                  size={22}
+                  tintColor={colors.primary}
+                />
+              </View>
+            )}
+            <AppText
+              variant="caption"
+              style={{
+                color: mutedColor,
+                flexShrink: 1,
+                fontFamily: 'PlusJakartaSans_600SemiBold',
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              {module.active_unit_count} unit ·{' '}
+              {formatDuration(module.estimated_duration)}
+            </AppText>
           </View>
-        )}
+          {isCompleted ? (
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: colors.surface,
+                borderColor: colors.primaryBorder,
+                borderRadius: 999,
+                borderWidth: spacing.hairline,
+                flexDirection: 'row',
+                gap: spacing.xxs,
+                marginLeft: spacing.xs,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.xxs,
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'checkmark',
+                  android: 'check',
+                  web: 'check',
+                }}
+                size={14}
+                tintColor={colors.primary}
+              />
+              <AppText
+                variant="caption"
+                style={{
+                  color: colors.primary,
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
+              >
+                Selesai
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+
         <AppText
           variant="heading"
-          style={{ marginTop: spacing.md, marginBottom: spacing.xxs }}
+          style={{ color: titleColor, marginBottom: spacing.xxs }}
         >
           {module.title}
         </AppText>
-        <AppText variant="body" style={{ marginBottom: spacing.sm }}>
+        <AppText
+          numberOfLines={2}
+          variant="caption"
+          style={{ color: mutedColor, marginBottom: spacing.md }}
+        >
           {module.description}
         </AppText>
-        <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
-          {module.active_unit_count} unit · {formatDuration(module.estimated_duration)}
-        </AppText>
-        <ModuleProgressSummary
-          progressPercentage={module.progress_percentage}
-          progress={module.progress}
+
+        <View
+          style={{
+            alignItems: 'center',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: spacing.xs,
+          }}
+        >
+          <AppText
+            variant="caption"
+            style={{
+              color: mutedColor,
+              flex: 1,
+              fontSize: 13,
+              lineHeight: 18,
+              marginRight: spacing.xs,
+            }}
+          >
+            {progressLabel}
+          </AppText>
+          <AppText
+            variant="caption"
+            style={{
+              color: titleColor,
+              fontFamily: 'PlusJakartaSans_700Bold',
+              fontSize: 13,
+              lineHeight: 18,
+            }}
+          >
+            {progressValue}%
+          </AppText>
+        </View>
+        <ProgressBar
+          fillColor={progressFillColor}
+          label={`Progres modul ${progressValue}%`}
+          progress={progressValue}
+          trackColor={progressTrackColor}
         />
-      </Card>
+
+        <View
+          style={{
+            alignItems: 'center',
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            marginTop: spacing.md,
+          }}
+        >
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: arrowBgColor,
+              borderRadius: 20,
+              height: 40,
+              justifyContent: 'center',
+              width: 40,
+            }}
+          >
+            <SymbolView
+              name={{
+                ios: 'arrow.right',
+                android: 'arrow_forward',
+                web: 'arrow_forward',
+              }}
+              size={18}
+              tintColor={arrowTintColor}
+            />
+          </View>
+        </View>
+      </View>
     </Pressable>
   );
 }

@@ -2,6 +2,30 @@ import { parseCertificatePair } from '../src/utils/certificates';
 import { certificateDownloadErrorMessage } from '../src/utils/certificateDownload';
 import { clampProgressPercentage } from '../src/utils/moduleProgress';
 import {
+  MODULE_FILTERS,
+  filterModules,
+  getModuleFilterEmptyState,
+} from '../src/utils/moduleFilter';
+import {
+  APP_TABS,
+  TAB_MIN_FONT_SIZE,
+} from '../src/utils/navigationConfig';
+import {
+  chunkItems,
+  isMilestoneCertificate,
+  parseMilestoneProgress,
+  sortCertificatesNewestFirst,
+} from '../src/utils/achievements';
+import {
+  buildOrderedModuleTimeline,
+  detectStepsOrderMismatch,
+  findModuleBadge,
+  findModuleCertificate,
+  getModuleCondition,
+  getPrimaryModuleAction,
+  getVisibleModuleTabs,
+} from '../src/utils/moduleDetailTimeline';
+import {
   forumPageHasMore,
   getForumAccessMode,
   canReportForumPost,
@@ -174,6 +198,420 @@ assertEqual(
   readingDownloadErrorMessage(new Error('ENOSPC: no space left')),
   'Penyimpanan perangkat penuh. Kosongkan ruang lalu coba lagi.',
   'full storage reading download'
+);
+
+// Modul Saya filter checks
+assertEqual(MODULE_FILTERS.length, 3, 'Modul Saya filter chip count');
+assertEqual(
+  MODULE_FILTERS.map((item) => item.label).join('|'),
+  'Semua|Sedang dipelajari|Selesai',
+  'Modul Saya filter chip labels without Belum dimulai'
+);
+
+const sampleModules = [
+  {
+    id: 1,
+    title: 'Modul Belum Mulai',
+    description: 'Belum dipelajari',
+    cover: null,
+    active_unit_count: 3,
+    estimated_duration: 600,
+    progress_percentage: 0,
+    progress: { completed_steps: 0, total_steps: 5, position_label: 'Belum dimulai' },
+  },
+  {
+    id: 2,
+    title: 'Modul Sedang Dipelajari',
+    description: 'Berjalan',
+    cover: null,
+    active_unit_count: 3,
+    estimated_duration: 600,
+    progress_percentage: 66,
+    progress: { completed_steps: 2, total_steps: 3, position_label: 'Unit 2 dari 3' },
+  },
+  {
+    id: 3,
+    title: 'Modul Selesai',
+    description: 'Tuntas',
+    cover: null,
+    active_unit_count: 3,
+    estimated_duration: 600,
+    progress_percentage: 100,
+    progress: { completed_steps: 3, total_steps: 3, position_label: '3 Unit tuntas' },
+  },
+];
+
+assertEqual(
+  filterModules(sampleModules, 'all').map((m) => m.id).join(','),
+  '1,2,3',
+  'Semua filter includes not started, in progress, and completed modules'
+);
+assertEqual(
+  filterModules(sampleModules, 'in_progress').map((m) => m.id).join(','),
+  '2',
+  'Sedang dipelajari excludes not started and completed modules'
+);
+assertEqual(
+  filterModules(sampleModules, 'completed').map((m) => m.id).join(','),
+  '3',
+  'Selesai includes only 100% progress modules'
+);
+assertEqual(
+  getModuleFilterEmptyState('in_progress').emptyTitle,
+  'Belum ada modul yang sedang dipelajari.',
+  'empty state message for Sedang dipelajari'
+);
+
+// Bottom navigation 5-tab checks
+assertEqual(APP_TABS.length, 5, '5 bottom navigation tabs');
+assertEqual(
+  APP_TABS.map((tab) => tab.name).join(','),
+  'home,modules,history,achievements,profile',
+  '5 tab route order'
+);
+assertEqual(
+  APP_TABS.map((tab) => tab.label).join(','),
+  'Beranda,Modul,Riwayat,Pencapaian,Profil',
+  '5 tab label order'
+);
+assertEqual(
+  TAB_MIN_FONT_SIZE >= 11,
+  true,
+  'tab label font size is at least 11'
+);
+
+// Verify no Progress route or links to Progress screen exist
+declare const require: (id: string) => unknown;
+declare const process: { cwd: () => string };
+type FsModule = {
+  readdirSync: (
+    dir: string,
+    opts: { withFileTypes: true }
+  ) => { name: string; isDirectory: () => boolean }[];
+  existsSync: (p: string) => boolean;
+  readFileSync: (p: string, enc: 'utf8') => string;
+};
+type PathModule = {
+  resolve: (...parts: string[]) => string;
+  join: (...parts: string[]) => string;
+};
+const fs = require('node:fs') as FsModule;
+const path = require('node:path') as PathModule;
+
+const srcRoot = path.resolve(process.cwd(), 'src');
+function walkTsFiles(dir: string): string[] {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...walkTsFiles(fullPath));
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
+
+const srcFiles = walkTsFiles(srcRoot);
+assertEqual(
+  fs.existsSync(path.join(srcRoot, 'app', '(app)', '(tabs)', 'progress.tsx')),
+  false,
+  'progress tab screen must not exist'
+);
+assertEqual(
+  fs.existsSync(path.join(srcRoot, 'app', '(app)', 'progress.tsx')),
+  false,
+  'progress app screen must not exist'
+);
+for (const file of srcFiles) {
+  const content = fs.readFileSync(file, 'utf8');
+  if (
+    /['"`](\/\(app\)\/\(tabs\)\/progress|\/progress)['"`]/.test(content) ||
+    /name=["']progress["']/.test(content)
+  ) {
+    throw new Error(`Unexpected Progress route/link found in ${file}`);
+  }
+  const normalizedPath = file.replace(/\\/g, '/');
+  if (!normalizedPath.endsWith('src/theme/colors.ts')) {
+    if (/#[0-9a-fA-F]{3,8}\b/.test(content) || /\brgba?\(/.test(content)) {
+      throw new Error(`Hardcoded color found outside theme/colors.ts in ${file}`);
+    }
+  }
+}
+
+// Achievements sorting, milestone threshold, and badge grid checks
+const sortedCerts = sortCertificatesNewestFirst([
+  { id: 1, title: 'Lama', issued_at: '2026-11-18T00:00:00Z', type: 'module' },
+  { id: 2, title: 'Terbaru', issued_at: '2026-12-09T00:00:00Z', type: 'milestone' },
+  { id: 3, title: 'Menengah', issued_at: '2026-12-02T00:00:00Z', type: 'module' },
+]);
+assertEqual(
+  sortedCerts.map((c) => c.id).join(','),
+  '2,3,1',
+  'certificates sorted newest first'
+);
+assertEqual(
+  isMilestoneCertificate(sortedCerts[0]),
+  true,
+  'milestone certificate detection'
+);
+assertEqual(
+  isMilestoneCertificate(sortedCerts[1]),
+  false,
+  'module certificate detection'
+);
+assertEqual(
+  parseMilestoneProgress(),
+  null,
+  'milestone card hidden when server/config data unavailable'
+);
+assertEqual(
+  parseMilestoneProgress({ completedModules: 3, targetModules: 3 }),
+  null,
+  'milestone card hidden once threshold reached'
+);
+const milestone = parseMilestoneProgress({
+  completedModules: 2,
+  targetModules: 3,
+});
+assertEqual(milestone?.percentage, 67, 'milestone percentage from server values');
+assertEqual(milestone?.remaining, 1, 'milestone remaining modules');
+assertEqual(
+  chunkItems([1, 2, 3], 2).map((row) => row.join('-')).join('|'),
+  '1-2|3',
+  'badge 2-column grid chunking'
+);
+
+// Profile screen routes and stat links checks
+const profileSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', '(tabs)', 'profile.tsx'),
+  'utf8'
+);
+assertEqual(
+  profileSource.includes("pathname: '/(app)/(tabs)/achievements'") &&
+    profileSource.includes("tab: 'certificates'") &&
+    profileSource.includes("tab: 'badges'"),
+  true,
+  'profile stats link to Achievements screen'
+);
+assertEqual(
+  profileSource.includes("'/account/information'") &&
+    profileSource.includes("'/account/password'") &&
+    profileSource.includes("'/account/delete'"),
+  true,
+  'profile menu uses existing account routes only'
+);
+
+// Detail Modul timeline ordering, conditions, locking, primary CTA, tabs, and no-score checks
+const scrambledModuleBase = {
+  id: 10,
+  title: 'Pengelolaan Keuangan UMKM',
+  description: 'Belajar arus kas usaha kecil.',
+  learning_objectives: 'Mampu mencatat pemasukan dan pengeluaran.',
+  progress_percentage: 0,
+  progress: { completed_steps: 0, total_steps: 4, position_label: 'Belum dimulai' },
+  steps: [
+    { id: 99, title: 'Post-test', type: 'post_test', status: 'belum' as const },
+    { id: 102, title: 'Unit 2', type: 'unit', status: 'belum' as const },
+    { id: 101, title: 'Unit 1', type: 'unit', status: 'belum' as const },
+    { id: 98, title: 'Pre-test', type: 'pre_test', status: 'belum' as const },
+  ],
+  units: [
+    { id: 102, title: 'Pengeluaran Harian', sequence_order: 2, status: 'belum' as const },
+    { id: 101, title: 'Pemasukan Usaha', sequence_order: 1, status: 'belum' as const },
+  ],
+};
+
+// Condition 1: Not started (Pre-test open, units & Post-test locked, scrambled steps corrected)
+const condNotStartedModule = {
+  ...scrambledModuleBase,
+  pre_test: { status: 'belum' as const },
+  post_test: { status: 'terkunci' as const },
+};
+assertEqual(
+  detectStepsOrderMismatch(condNotStartedModule.steps, condNotStartedModule.units),
+  true,
+  'detects out-of-order server steps[]'
+);
+const notStartedTimeline = buildOrderedModuleTimeline({ module: condNotStartedModule });
+assertEqual(
+  notStartedTimeline.map((s) => `${s.kind}:${s.sequenceOrder ?? ''}`).join(','),
+  'pre_test:,unit:1,unit:2,post_test:',
+  'forces Pre-test first, units sorted by sequence_order, Post-test last'
+);
+assertEqual(notStartedTimeline[0].locked, false, 'Pre-test open when not started');
+assertEqual(notStartedTimeline[1].locked, true, 'Unit 1 locked before Pre-test');
+assertEqual(notStartedTimeline[3].locked, true, 'Post-test locked before Pre-test');
+const notStartedCond = getModuleCondition({ module: condNotStartedModule });
+assertEqual(notStartedCond, 'not_started', 'not_started condition');
+assertEqual(
+  getPrimaryModuleAction({
+    module: condNotStartedModule,
+    timeline: notStartedTimeline,
+    condition: notStartedCond,
+  }).label,
+  'Mulai Pre-test',
+  'primary button for not_started'
+);
+
+// Condition 2: In progress (Pre-test done, Unit 1 done, Unit 2 active, Unit 3 locked)
+const condInProgressModule = {
+  ...scrambledModuleBase,
+  progress_percentage: 33,
+  pre_test: { status: 'selesai' as const },
+  post_test: { status: 'terkunci' as const },
+  steps: [
+    { id: 103, title: 'Unit 3', type: 'unit', status: 'belum' as const, locked: true },
+  ],
+  units: [
+    { id: 101, title: 'Pemasukan Usaha', sequence_order: 1, status: 'selesai' as const },
+    { id: 102, title: 'Pengeluaran Harian', sequence_order: 2, status: 'sedang' as const },
+    { id: 103, title: 'Laporan Kas', sequence_order: 3, status: 'belum' as const },
+  ],
+};
+const inProgressTimeline = buildOrderedModuleTimeline({ module: condInProgressModule });
+assertEqual(inProgressTimeline[1].status, 'selesai', 'Unit 1 completed');
+assertEqual(inProgressTimeline[2].status, 'sedang', 'Unit 2 in progress');
+assertEqual(inProgressTimeline[3].locked, true, 'Unit 3 respects server lock');
+assertEqual(inProgressTimeline[4].locked, true, 'Post-test remains locked');
+const inProgressCond = getModuleCondition({ module: condInProgressModule });
+assertEqual(inProgressCond, 'in_progress', 'in_progress condition');
+assertEqual(
+  getPrimaryModuleAction({
+    module: condInProgressModule,
+    timeline: inProgressTimeline,
+    condition: inProgressCond,
+  }).label,
+  'Lanjutkan Unit 2',
+  'primary button continues current unit'
+);
+
+// Condition 3: All units done -> Post-test unlocked at bottom
+const condPostReadyModule = {
+  ...scrambledModuleBase,
+  progress_percentage: 100,
+  pre_test: { status: 'selesai' as const },
+  post_test: { status: 'belum' as const },
+  steps: [],
+  units: [
+    { id: 101, title: 'Pemasukan Usaha', sequence_order: 1, status: 'selesai' as const },
+    { id: 102, title: 'Pengeluaran Harian', sequence_order: 2, status: 'selesai' as const },
+  ],
+};
+const postReadyTimeline = buildOrderedModuleTimeline({ module: condPostReadyModule });
+assertEqual(postReadyTimeline[3].kind, 'post_test', 'Post-test is last item');
+assertEqual(postReadyTimeline[3].locked, false, 'Post-test unlocked when all units complete');
+const postReadyCond = getModuleCondition({ module: condPostReadyModule });
+assertEqual(postReadyCond, 'ready_for_post_test', 'ready_for_post_test condition');
+assertEqual(
+  getPrimaryModuleAction({
+    module: condPostReadyModule,
+    timeline: postReadyTimeline,
+    condition: postReadyCond,
+  }).label,
+  'Mulai Post-test',
+  'primary button for ready_for_post_test'
+);
+
+// Condition 4: Module completed (100% + post_test selesai)
+const condCompletedModule = {
+  ...condPostReadyModule,
+  post_test: { status: 'selesai' as const },
+};
+const completedTimeline = buildOrderedModuleTimeline({ module: condCompletedModule });
+const completedCond = getModuleCondition({ module: condCompletedModule });
+assertEqual(completedCond, 'completed', 'completed condition');
+assertEqual(
+  getPrimaryModuleAction({
+    module: condCompletedModule,
+    timeline: completedTimeline,
+    condition: completedCond,
+  }).label,
+  'Lihat hasil',
+  'primary button for completed module'
+);
+assertEqual(
+  findModuleBadge(
+    [{ id: 7, module: { id: 10, title: 'Pengelolaan Keuangan UMKM' }, earned_at: '2026-12-09T00:00:00Z' }],
+    10
+  )?.id,
+  7,
+  'matches module badge'
+);
+assertEqual(
+  findModuleCertificate(
+    [
+      { id: 9, title: 'Sertifikat Milestone', type: 'milestone' },
+      { id: 8, module_title: 'Pengelolaan Keuangan UMKM', type: 'module' },
+    ],
+    'Pengelolaan Keuangan UMKM'
+  )?.id,
+  8,
+  'matches non-milestone module certificate'
+);
+
+// Condition 5: Archived module
+const condArchivedModule = {
+  ...condInProgressModule,
+  status: 'archived',
+};
+const archivedTimeline = buildOrderedModuleTimeline({ module: condArchivedModule });
+assertEqual(archivedTimeline[2].locked, true, 'archived module locks learning steps');
+const archivedCond = getModuleCondition({ module: condArchivedModule });
+assertEqual(archivedCond, 'archived', 'archived condition');
+assertEqual(
+  getPrimaryModuleAction({
+    module: condArchivedModule,
+    timeline: archivedTimeline,
+    condition: archivedCond,
+  }).disabled,
+  true,
+  'archived primary button disabled'
+);
+
+// Tab visibility when endpoints are unavailable
+assertEqual(
+  getVisibleModuleTabs({ hasForumEndpoint: false, hasDownloadEndpoint: true })
+    .map((t) => t.key)
+    .join(','),
+  'materi,unduhan',
+  'hides Forum tab when forum endpoint unavailable'
+);
+assertEqual(
+  getVisibleModuleTabs({ hasForumEndpoint: true, hasDownloadEndpoint: false })
+    .map((t) => t.key)
+    .join(','),
+  'materi,forum',
+  'hides Unduhan tab when download endpoint unavailable'
+);
+
+// Ensure Detail Modul screen and timeline never display test scores
+const moduleDetailSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'modules', '[moduleId].tsx'),
+  'utf8'
+);
+const timelineStepSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'ModuleTimelineStep.tsx'),
+  'utf8'
+);
+assertEqual(
+  /pre_score|post_score|score_difference/.test(moduleDetailSource) ||
+    /pre_score|post_score|score_difference/.test(timelineStepSource),
+  false,
+  'Detail Modul does not display test scores'
+);
+assertEqual(
+  moduleDetailSource.includes('HAS_DOWNLOAD_ENDPOINT = false') &&
+    !moduleDetailSource.includes('ModuleDownloadsTab'),
+  true,
+  'Detail Modul hides Unduhan tab and uses scrollable header'
+);
+assertEqual(
+  moduleDetailSource.includes('<ScrollView') &&
+    moduleDetailSource.includes('topContent={scrollableTopContent}'),
+  true,
+  'Detail Modul header scrolls away on both Materi and Forum tabs'
 );
 
 console.log('Client feature regression checks passed.');

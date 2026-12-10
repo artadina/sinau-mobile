@@ -37,6 +37,7 @@ export function TextField({
       <View
         style={{
           alignItems: 'center',
+          backgroundColor: colors.surface,
           borderColor: error ? colors.danger : colors.border,
           borderRadius: spacing.inputRadius,
           borderWidth: 1,

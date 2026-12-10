@@ -5,6 +5,9 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '../auth/AuthProvider';
 import { AppText } from '../components/AppText';
@@ -19,8 +22,13 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.screenBackgroundEnd);
+  }, []);
+
   return (
     <AuthProvider>
+      <StatusBar style="dark" />
       <RootNavigator fontsLoaded={loaded} />
     </AuthProvider>
   );
@@ -34,7 +42,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
       <View
         style={{
           alignItems: 'center',
-          backgroundColor: colors.background,
+          backgroundColor: colors.screenBackground,
+          backgroundImage: colors.screenGradient,
           flex: 1,
           justifyContent: 'center',
           padding: spacing.xl,

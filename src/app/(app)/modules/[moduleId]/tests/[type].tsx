@@ -37,6 +37,7 @@ import {
   removePendingTestAnswers,
   savePendingTestAnswers,
 } from '../../../../../storage/testAnswers';
+import { recordNewlyIssuedCertificates } from '../../../../../storage/seenCertificates';
 import { colors } from '../../../../../theme/colors';
 import { spacing } from '../../../../../theme/spacing';
 
@@ -349,6 +350,15 @@ export default function TestScreen() {
       }
       const response = await finishTest(attemptId);
       setFinishedResult(response.data);
+      if (
+        response.data.type === 'post' &&
+        (response.data.certificates?.module || response.data.certificates?.milestone)
+      ) {
+        void recordNewlyIssuedCertificates([
+          response.data.certificates?.module,
+          response.data.certificates?.milestone,
+        ]).catch(() => undefined);
+      }
       // FR-L21, FR-L27, AC-28: award data is only displayed when returned by the server.
       if (
         response.data.type === 'post' &&
@@ -589,7 +599,12 @@ export default function TestScreen() {
           <Button
             title="Lihat Pencapaian"
             variant="secondary"
-            onPress={() => router.push('/(app)/(tabs)/achievements')}
+            onPress={() =>
+              router.push({
+                pathname: '/(app)/(tabs)/achievements',
+                params: { tab: 'certificates' },
+              })
+            }
           />
         ) : null}
         {result.type === 'pre' && moduleRefreshError ? (

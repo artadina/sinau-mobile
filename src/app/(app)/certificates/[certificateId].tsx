@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { getCertificate, getCertificatePdf } from '../../../api/certificates';
+import { File } from 'expo-file-system';
+import { getCertificate } from '../../../api/certificates';
 import { AppText } from '../../../components/AppText';
 import { Button } from '../../../components/Button';
 import { CertificateCard } from '../../../components/CertificateCard';
@@ -13,15 +12,14 @@ import { LoadingState } from '../../../components/LoadingState';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { useApiData } from '../../../hooks/useApiData';
 import { spacing } from '../../../theme/spacing';
+import {
+  downloadCertificatePdfToPickedDirectory,
+  shareCertificatePdfFile,
+} from '../../../utils/certificateActions';
 import { certificateDownloadErrorMessage } from '../../../utils/certificateDownload';
 
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function fileName(certificateId: string) {
-  const safeId = certificateId.replace(/[^a-zA-Z0-9._-]/g, '_');
-  return `sertifikat-${safeId}.pdf`;
 }
 
 export default function CertificateDetailScreen() {
@@ -39,40 +37,21 @@ export default function CertificateDetailScreen() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const ensurePdf = useCallback(async () => {
-    if (!certificateId) throw new Error('Sertifikat tidak dapat ditemukan.');
-    const directory = await Directory.pickDirectoryAsync();
-    const bytes = await getCertificatePdf(certificateId);
-    const name = fileName(certificateId);
-    const existing = directory
-      .list()
-      .find((item) => item instanceof File && item.name === name);
-    const file =
-      existing instanceof File
-        ? existing
-        : directory.createFile(name, 'application/pdf');
-    file.create({ overwrite: true });
-    await file.write(bytes);
-    if (!file.exists || file.size === 0) {
-      throw new Error('PDF belum berhasil disimpan ke perangkat.');
-    }
-    setSavedFileUri(file.uri);
-    return file;
-  }, [certificateId]);
-
   const downloadPdf = useCallback(async () => {
     setIsDownloading(true);
     setActionError(null);
     setActionMessage(null);
     try {
-      await ensurePdf();
+      if (!certificateId) throw new Error('Sertifikat tidak dapat ditemukan.');
+      const uri = await downloadCertificatePdfToPickedDirectory(certificateId);
+      setSavedFileUri(uri);
       setActionMessage('PDF berhasil disimpan di folder yang dipilih.');
     } catch (error) {
       setActionError(certificateDownloadErrorMessage(error));
     } finally {
       setIsDownloading(false);
     }
-  }, [ensurePdf]);
+  }, [certificateId]);
 
   const sharePdf = useCallback(async () => {
     setIsSharing(true);
@@ -80,20 +59,7 @@ export default function CertificateDetailScreen() {
     setActionMessage(null);
     try {
       if (!certificateId) throw new Error('Sertifikat tidak dapat ditemukan.');
-      const file = new File(Paths.cache, fileName(certificateId));
-      const bytes = await getCertificatePdf(certificateId);
-      file.create({ intermediates: true, overwrite: true });
-      await file.write(bytes);
-      if (!file.exists || file.size === 0) {
-        throw new Error('PDF belum berhasil disiapkan untuk dibagikan.');
-      }
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('Fitur berbagi berkas tidak tersedia di perangkat ini.');
-      }
-      await Sharing.shareAsync(file.uri, {
-        dialogTitle: 'Bagikan sertifikat',
-        mimeType: 'application/pdf',
-      });
+      await shareCertificatePdfFile(certificateId);
     } catch (error) {
       setActionError(certificateDownloadErrorMessage(error));
     } finally {

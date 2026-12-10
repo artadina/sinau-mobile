@@ -515,7 +515,7 @@ Catatan berikut berasal dari audit awal terhadap ERD. Keputusan final sudah dite
 | Persetujuan data | Ya | Penjelasan awam, checkbox setuju, tombol Lanjut, tautan kebijakan privasi |
 | Login dan lupa password | Ya | Email, password, Ingat saya, tautan lupa password, halaman password baru |
 | Onboarding | Ya | 2–3 layar, tombol Lewati dan Lanjut |
-| Beranda | Ya | Sapaan, kartu Lanjutkan belajar, daftar modul dengan progres, navigasi bawah (Beranda, Modul, Riwayat, Profil) |
+| Beranda | Ya | Sapaan, kartu Lanjutkan belajar, daftar modul dengan progres, navigasi bawah (Beranda, Modul, Riwayat, Pencapaian, Profil) |
 | Daftar dan detail modul | Ya | Kartu modul, tujuan belajar, unit berstatus, status pre dan post-test, akses forum |
 | Belajar unit | Ya | Pemutar video, judul dan durasi, materi singkat dengan format dasar dan gambar, tombol selesai dan unit berikutnya, kuis unit, tombol kembali ke materi |
 | Pre-test dan post-test | Ya | Layar pembuka, satu soal per layar, indikator, tombol navigasi, konfirmasi soal kosong |

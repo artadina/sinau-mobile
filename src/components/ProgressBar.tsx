@@ -6,9 +6,16 @@ import { clampProgressPercentage } from '../utils/moduleProgress';
 type ProgressBarProps = {
   progress: number;
   label?: string;
+  trackColor?: string;
+  fillColor?: string;
 };
 
-export function ProgressBar({ progress, label }: ProgressBarProps) {
+export function ProgressBar({
+  progress,
+  label,
+  trackColor = colors.border,
+  fillColor = colors.primary,
+}: ProgressBarProps) {
   const value = clampProgressPercentage(progress);
 
   return (
@@ -17,7 +24,7 @@ export function ProgressBar({ progress, label }: ProgressBarProps) {
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: value }}
       style={{
-        backgroundColor: colors.border,
+        backgroundColor: trackColor,
         borderRadius: spacing.progressHeight,
         height: spacing.progressHeight,
         overflow: 'hidden',
@@ -25,7 +32,7 @@ export function ProgressBar({ progress, label }: ProgressBarProps) {
     >
       <View
         style={{
-          backgroundColor: colors.primary,
+          backgroundColor: fillColor,
           borderRadius: spacing.progressHeight,
           height: '100%',
           width: `${value}%`,

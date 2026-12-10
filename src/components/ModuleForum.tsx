@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   FlatList,
   Modal,
+  Pressable,
+  ScrollView,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import {
   createForumReply,
   createForumTopic,
@@ -41,6 +44,7 @@ type Props = {
   units: ModuleDetail['units'];
   preTestComplete: boolean;
   archived: boolean;
+  topContent?: ReactNode;
 };
 
 function messageForForumError(error: unknown) {
@@ -68,11 +72,58 @@ function formatCreatedAt(value?: string) {
 function AuthorLine({ post }: { post: ForumPost }) {
   return (
     <View style={{ marginBottom: spacing.xs }}>
-      <AppText variant="bodyStrong">
-        {post.author?.name ?? 'Pengguna'}
-        {post.author?.is_teacher ? ' · Pengajar' : ''}
+      <View
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.xs,
+          marginBottom: 2,
+        }}
+      >
+        <AppText variant="bodyStrong">
+          {post.author?.name ?? 'Pengguna'}
+        </AppText>
+        {post.author?.is_teacher ? (
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primaryBorder,
+              borderRadius: 999,
+              borderWidth: spacing.hairline,
+              flexDirection: 'row',
+              gap: spacing.xxs,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 2,
+            }}
+          >
+            <SymbolView
+              name={{
+                ios: 'checkmark.seal.fill',
+                android: 'verified',
+                web: 'verified',
+              }}
+              size={13}
+              tintColor={colors.primary}
+            />
+            <AppText
+              variant="caption"
+              style={{
+                color: colors.primary,
+                fontFamily: 'PlusJakartaSans_700Bold',
+                fontSize: 13,
+                lineHeight: 17,
+              }}
+            >
+              Pengajar
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+      <AppText variant="caption" style={{ fontSize: 13, lineHeight: 18 }}>
+        {formatCreatedAt(post.created_at)}
       </AppText>
-      <AppText variant="caption">{formatCreatedAt(post.created_at)}</AppText>
     </View>
   );
 }
@@ -90,12 +141,41 @@ function ReportButton({
 }) {
   if (!canReportForumPost(post, userId) && !reported) return null;
   return (
-    <Button
-      title={reported ? 'Sudah dilaporkan' : 'Laporkan'}
-      variant="text"
+    <Pressable
+      accessibilityLabel={
+        reported ? 'Sudah dilaporkan' : 'Laporkan konten ini'
+      }
+      accessibilityRole="button"
+      accessibilityState={{ disabled: reported }}
       disabled={reported}
       onPress={onPress}
-    />
+      style={({ pressed }) => ({
+        alignItems: 'center',
+        alignSelf: 'flex-end',
+        flexDirection: 'row',
+        gap: spacing.xxs,
+        minHeight: spacing.tapMin,
+        opacity: reported ? 0.55 : pressed ? 0.75 : 1,
+        paddingHorizontal: spacing.xs,
+      })}
+    >
+      <SymbolView
+        name={{ ios: 'flag.fill', android: 'flag', web: 'flag' }}
+        size={15}
+        tintColor={reported ? colors.textMuted : colors.danger}
+      />
+      <AppText
+        variant="caption"
+        style={{
+          color: reported ? colors.textMuted : colors.danger,
+          fontFamily: 'PlusJakartaSans_600SemiBold',
+          fontSize: 13,
+          lineHeight: 18,
+        }}
+      >
+        {reported ? 'Sudah dilaporkan' : 'Laporkan'}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -105,6 +185,7 @@ export function ModuleForum({
   units,
   preTestComplete,
   archived,
+  topContent,
 }: Props) {
   const { user } = useAuth();
   const [topics, setTopics] = useState<ForumPost[]>([]);
@@ -357,13 +438,27 @@ export function ModuleForum({
 
   if (accessMode === 'locked') {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
-        <EmptyState
-          title="Forum masih terkunci"
-          description="Kerjakan pre-test sampai selesai untuk membuka forum modul ini."
-        />
-        <Button title="Kerjakan pre-test" onPress={openPreTest} />
-      </View>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {topContent}
+        <View
+          style={{
+            backgroundColor: colors.screenBackground,
+            backgroundImage: colors.screenGradient,
+            flex: 1,
+            justifyContent: 'center',
+            padding: spacing.xl,
+          }}
+        >
+          <EmptyState
+            title="Forum masih terkunci"
+            description="Kerjakan pre-test sampai selesai untuk membuka forum modul ini."
+          />
+          <Button title="Kerjakan pre-test" onPress={openPreTest} />
+        </View>
+      </ScrollView>
     );
   }
 
@@ -410,38 +505,76 @@ export function ModuleForum({
 
   if (activeTopicId !== null) {
     if (threadStatus === 'loading') {
-      return <LoadingState message="Memuat percakapan..." />;
+      return (
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {topContent}
+          <View
+            style={{
+              backgroundColor: colors.screenBackground,
+              backgroundImage: colors.screenGradient,
+              flex: 1,
+              justifyContent: 'center',
+            }}
+          >
+            <LoadingState message="Memuat percakapan..." />
+          </View>
+        </ScrollView>
+      );
     }
     if (threadStatus === 'error') {
       return (
-        <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
-          <ErrorState
-            message={threadError}
-            onRetry={() => void openTopic(activeTopicId)}
-          />
-          <Button
-            title="Kembali ke forum"
-            variant="secondary"
-            onPress={() => setActiveTopicId(null)}
-          />
-        </View>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {topContent}
+          <View
+            style={{
+              backgroundColor: colors.screenBackground,
+              backgroundImage: colors.screenGradient,
+              flex: 1,
+              justifyContent: 'center',
+              padding: spacing.xl,
+            }}
+          >
+            <ErrorState
+              message={threadError}
+              onRetry={() => void openTopic(activeTopicId)}
+            />
+            <Button
+              title="Kembali ke forum"
+              variant="secondary"
+              onPress={() => setActiveTopicId(null)}
+            />
+          </View>
+        </ScrollView>
       );
     }
 
     return (
       <>
         <FlatList
-          contentContainerStyle={{ paddingBottom: spacing.md }}
+          contentContainerStyle={{
+            backgroundColor: colors.screenBackground,
+            backgroundImage: colors.screenGradient,
+            flexGrow: 1,
+            paddingBottom: spacing.xxxl,
+          }}
           data={replies}
           keyExtractor={(item, index) => `${item.id}-${index}`}
           ListEmptyComponent={
-            <EmptyState
-              title="Belum ada balasan"
-              description="Jadilah orang pertama yang membantu menjawab."
-            />
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              <EmptyState
+                title="Belum ada balasan"
+                description="Jadilah orang pertama yang membantu menjawab."
+              />
+            </View>
           }
           ListFooterComponent={
-            <View>
+            <View style={{ paddingHorizontal: spacing.xl }}>
               {loadingMoreReplies ? (
                 <LoadingState message="Memuat balasan..." />
               ) : null}
@@ -493,48 +626,55 @@ export function ModuleForum({
           }
           ListHeaderComponent={
             <View>
-              <Button
-                title="Kembali ke forum"
-                variant="text"
-                onPress={() => setActiveTopicId(null)}
-              />
-              {accessMode === 'read-only' ? (
-                <Card>
-                  <AppText variant="body">
-                    Modul diarsipkan. Forum hanya bisa dibaca.
-                  </AppText>
-                </Card>
-              ) : null}
-              {activeTopic ? (
-                <Card>
-                  <AuthorLine post={activeTopic} />
-                  <AppText variant="body">
-                    {activeTopic.content}
-                  </AppText>
-                  {activeTopic.unit?.title ? (
-                    <AppText
-                      variant="caption"
-                      style={{ marginTop: spacing.xs }}
-                    >
-                      Unit: {activeTopic.unit.title}
+              {topContent}
+              <View style={{ paddingHorizontal: spacing.xl }}>
+                <Button
+                  title="Kembali ke forum"
+                  variant="text"
+                  onPress={() => setActiveTopicId(null)}
+                />
+                {accessMode === 'read-only' ? (
+                  <Card>
+                    <AppText variant="body">
+                      Modul diarsipkan. Forum hanya bisa dibaca.
                     </AppText>
-                  ) : null}
-                  <ReportButton
-                    post={activeTopic}
-                    userId={user?.id}
-                    reported={reportedPostIds.has(activeTopic.id)}
-                    onPress={() => beginReport(activeTopic)}
-                  />
-                </Card>
-              ) : null}
-              <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
-                Balasan
-              </AppText>
+                  </Card>
+                ) : null}
+                {activeTopic ? (
+                  <Card>
+                    <AuthorLine post={activeTopic} />
+                    <AppText variant="body">
+                      {activeTopic.content}
+                    </AppText>
+                    {activeTopic.unit?.title ? (
+                      <AppText
+                        variant="caption"
+                        style={{ marginTop: spacing.xs }}
+                      >
+                        Unit: {activeTopic.unit.title}
+                      </AppText>
+                    ) : null}
+                    <ReportButton
+                      post={activeTopic}
+                      userId={user?.id}
+                      reported={reportedPostIds.has(activeTopic.id)}
+                      onPress={() => beginReport(activeTopic)}
+                    />
+                  </Card>
+                ) : null}
+                <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+                  Balasan
+                </AppText>
+              </View>
             </View>
           }
           onEndReached={() => void loadMoreReplies()}
           onEndReachedThreshold={0.4}
-          renderItem={({ item }) => renderPostCard(item, false)}
+          renderItem={({ item }) => (
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              {renderPostCard(item, false)}
+            </View>
+          )}
           showsVerticalScrollIndicator={false}
         />
         <ReportDialog
@@ -551,30 +691,68 @@ export function ModuleForum({
   }
 
   if (listStatus === 'loading') {
-    return <LoadingState message="Memuat forum..." />;
+    return (
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {topContent}
+        <View
+          style={{
+            backgroundColor: colors.screenBackground,
+            backgroundImage: colors.screenGradient,
+            flex: 1,
+            justifyContent: 'center',
+          }}
+        >
+          <LoadingState message="Memuat forum..." />
+        </View>
+      </ScrollView>
+    );
   }
   if (listStatus === 'error') {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md }}>
-        <ErrorState message={listError} onRetry={() => void loadTopics()} />
-      </View>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {topContent}
+        <View
+          style={{
+            backgroundColor: colors.screenBackground,
+            backgroundImage: colors.screenGradient,
+            flex: 1,
+            justifyContent: 'center',
+            padding: spacing.xl,
+          }}
+        >
+          <ErrorState message={listError} onRetry={() => void loadTopics()} />
+        </View>
+      </ScrollView>
     );
   }
 
   return (
     <>
       <FlatList
-        contentContainerStyle={{ paddingBottom: spacing.md }}
+        contentContainerStyle={{
+          backgroundColor: colors.screenBackground,
+          backgroundImage: colors.screenGradient,
+          flexGrow: 1,
+          paddingBottom: spacing.xxxl,
+        }}
         data={topics}
         keyExtractor={(item, index) => `${item.id}-${index}`}
         ListEmptyComponent={
-          <EmptyState
-            title="Belum ada topik"
-            description="Mulai diskusi dengan mengajukan pertanyaan tentang modul ini."
-          />
+          <View style={{ paddingHorizontal: spacing.xl }}>
+            <EmptyState
+              title="Belum ada topik"
+              description="Mulai diskusi dengan mengajukan pertanyaan tentang modul ini."
+            />
+          </View>
         }
         ListFooterComponent={
-          <View>
+          <View style={{ paddingHorizontal: spacing.xl }}>
             {loadingMoreTopics ? (
               <LoadingState message="Memuat topik..." />
             ) : null}
@@ -595,32 +773,36 @@ export function ModuleForum({
         }
         ListHeaderComponent={
           <View>
-            <AppText variant="title" style={{ marginBottom: spacing.md }}>
-              {moduleTitle}
-            </AppText>
-            <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
-              Diskusi modul
-            </AppText>
-            {accessMode === 'read-only' ? (
-              <Card>
-                <AppText variant="body">
-                  Modul diarsipkan. Forum hanya bisa dibaca dan topik baru tidak dapat dibuat.
-                </AppText>
-              </Card>
-            ) : (
-              <Button
-                title="Buat topik"
-                onPress={() => {
-                  setTopicFormError('');
-                  setShowTopicForm(true);
-                }}
-              />
-            )}
+            {topContent}
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+                Diskusi modul
+              </AppText>
+              {accessMode === 'read-only' ? (
+                <Card>
+                  <AppText variant="body">
+                    Modul diarsipkan. Forum hanya bisa dibaca dan topik baru tidak dapat dibuat.
+                  </AppText>
+                </Card>
+              ) : (
+                <Button
+                  title="Buat topik"
+                  onPress={() => {
+                    setTopicFormError('');
+                    setShowTopicForm(true);
+                  }}
+                />
+              )}
+            </View>
           </View>
         }
         onEndReached={() => void loadMoreTopics()}
         onEndReachedThreshold={0.4}
-        renderItem={({ item }) => renderPostCard(item, true)}
+        renderItem={({ item }) => (
+          <View style={{ paddingHorizontal: spacing.xl }}>
+            {renderPostCard(item, true)}
+          </View>
+        )}
         showsVerticalScrollIndicator={false}
       />
       <TopicDialog
@@ -790,17 +972,29 @@ function ReportDialog({
         style={{
           backgroundColor: colors.scrim,
           flex: 1,
-          justifyContent: 'center',
-          padding: spacing.xl,
+          justifyContent: 'flex-end',
         }}
       >
         <View
           style={{
             backgroundColor: colors.surface,
-            borderRadius: spacing.cardRadius,
-            padding: spacing.lg,
+            borderTopLeftRadius: spacing.sheetRadius,
+            borderTopRightRadius: spacing.sheetRadius,
+            paddingBottom: spacing.xxl,
+            paddingHorizontal: spacing.xl,
+            paddingTop: spacing.lg,
           }}
         >
+          <View
+            style={{
+              alignSelf: 'center',
+              backgroundColor: colors.border,
+              borderRadius: 999,
+              height: 4,
+              marginBottom: spacing.md,
+              width: 40,
+            }}
+          />
           <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
             Laporkan posting
           </AppText>

@@ -2,30 +2,39 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Directory, File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { SymbolView } from 'expo-symbols';
 import { downloadUnitReadingPdf } from '../api/learning';
-import { AppText } from './AppText';
-import { Button } from './Button';
-import { ProgressBar } from './ProgressBar';
+import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
 import {
   clearDownloadedReading,
   getDownloadedReading,
   saveDownloadedReading,
   type DownloadedReading,
 } from '../storage/readingDownloads';
-import { spacing } from '../theme/spacing';
 import {
   clampDownloadPercentage,
   readingDownloadErrorMessage,
 } from '../utils/readingDownload';
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { Card } from './Card';
+import { ProgressBar } from './ProgressBar';
 
 export function UnitReadingDownload({
   unitId,
+  unitTitle,
   available,
   reason,
+  archived = false,
+  cardMode = false,
 }: {
   unitId: number;
+  unitTitle?: string;
   available?: boolean;
   reason?: string;
+  archived?: boolean;
+  cardMode?: boolean;
 }) {
   const [savedFile, setSavedFile] = useState<DownloadedReading | null>(null);
   const [isChecking, setIsChecking] = useState(true);
@@ -65,8 +74,10 @@ export function UnitReadingDownload({
     void Promise.resolve().then(refreshSavedFile);
   }, [refreshSavedFile]);
 
+  const canDownload = !archived && available === true;
+
   const downloadPdf = useCallback(async () => {
-    if (available !== true) return;
+    if (!canDownload) return;
     setIsDownloading(true);
     setDownloadPercentage(0);
     setActionError(null);
@@ -89,7 +100,9 @@ export function UnitReadingDownload({
       setSavedFile(saved);
       try {
         await saveDownloadedReading(unitId, saved);
-        setActionMessage('PDF berhasil disimpan. Kamu bisa membukanya kapan saja.');
+        setActionMessage(
+          'PDF berhasil disimpan. Kamu bisa membukanya kapan saja.'
+        );
       } catch {
         setActionError(
           'PDF sudah tersimpan, tetapi status unduhannya belum bisa diingat. Simpan lagi jika ingin membuka file nanti.'
@@ -100,7 +113,7 @@ export function UnitReadingDownload({
     } finally {
       setIsDownloading(false);
     }
-  }, [available, unitId]);
+  }, [canDownload, unitId]);
 
   const openPdf = useCallback(async () => {
     if (!savedFile) return;
@@ -136,7 +149,9 @@ export function UnitReadingDownload({
     setActionMessage(null);
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('Fitur berbagi berkas tidak tersedia di perangkat ini.');
+        throw new Error(
+          'Fitur berbagi berkas tidak tersedia di perangkat ini.'
+        );
       }
       await Sharing.shareAsync(savedFile.uri, {
         dialogTitle: 'Bagikan bacaan PDF',
@@ -150,69 +165,158 @@ export function UnitReadingDownload({
   }, [savedFile]);
 
   const busy = isDownloading || isOpening || isSharing;
-  const downloadDisabled = available !== true || busy || isChecking;
+  const downloadDisabled = !canDownload || busy || isChecking;
+  const disabledReason = archived
+    ? 'Modul ini sudah tidak aktif. Unduhan baru tidak tersedia.'
+    : available !== true
+      ? reason ?? 'Unduhan PDF belum tersedia untuk unit ini.'
+      : null;
 
-  return (
-    <View style={{ marginTop: spacing.lg }}>
-      <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
-        Bacaan PDF
-      </AppText>
-      {isChecking ? (
-        <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
-          Memeriksa unduhan lokal...
-        </AppText>
-      ) : savedFile ? (
-        <AppText variant="bodyStrong" style={{ marginBottom: spacing.xs }}>
-          Sudah diunduh
-        </AppText>
-      ) : null}
-      {available !== true ? (
+  const content = (
+    <View style={cardMode ? undefined : { marginTop: spacing.lg }}>
+      <View
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: spacing.sm,
+          marginBottom: spacing.xs,
+        }}
+      >
+        {cardMode ? (
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: colors.primarySoft,
+              borderRadius: spacing.inputRadius,
+              height: 40,
+              justifyContent: 'center',
+              width: 40,
+            }}
+          >
+            <SymbolView
+              name={{
+                ios: 'doc.text.fill',
+                android: 'description',
+                web: 'description',
+              }}
+              size={20}
+              tintColor={colors.primary}
+            />
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <AppText
+            variant={cardMode ? 'bodyStrong' : 'heading'}
+            style={{ marginBottom: savedFile ? spacing.xxs : 0 }}
+          >
+            {unitTitle ?? 'Bacaan PDF'}
+          </AppText>
+          {isChecking ? (
+            <AppText variant="caption" style={{ fontSize: 13, lineHeight: 18 }}>
+              Memeriksa unduhan lokal...
+            </AppText>
+          ) : savedFile ? (
+            <View
+              style={{
+                alignItems: 'center',
+                alignSelf: 'flex-start',
+                backgroundColor: colors.successSoft,
+                borderColor: colors.successBorder,
+                borderRadius: 999,
+                borderWidth: spacing.hairline,
+                flexDirection: 'row',
+                gap: spacing.xxs,
+                marginTop: spacing.xxs,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: 2,
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'checkmark.circle.fill',
+                  android: 'check_circle',
+                  web: 'check_circle',
+                }}
+                size={14}
+                tintColor={colors.success}
+              />
+              <AppText
+                variant="caption"
+                style={{
+                  color: colors.success,
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  fontSize: 13,
+                  lineHeight: 18,
+                }}
+              >
+                Sudah diunduh
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {disabledReason ? (
         <AppText
-          variant="body"
-          style={{ marginBottom: spacing.xs }}
+          variant="caption"
+          style={{
+            color: colors.textMuted,
+            fontSize: 14,
+            lineHeight: 20,
+            marginBottom: spacing.sm,
+          }}
         >
-          {reason ?? 'Unduhan PDF belum tersedia untuk unit ini.'}
+          {disabledReason}
         </AppText>
       ) : null}
+
       {isDownloading ? (
         <View style={{ marginBottom: spacing.sm }}>
-          <AppText variant="body" style={{ marginBottom: spacing.xs }}>
+          <AppText variant="caption" style={{ marginBottom: spacing.xs }}>
             Progres unduhan: {downloadPercentage}%
           </AppText>
           <ProgressBar
-            progress={downloadPercentage}
             label={`Progres unduhan ${downloadPercentage}%`}
+            progress={downloadPercentage}
           />
         </View>
       ) : null}
+
       <Button
-        title={savedFile ? 'Unduh ulang bacaan (PDF)' : 'Unduh bacaan (PDF)'}
-        loading={isDownloading}
         disabled={downloadDisabled}
+        loading={isDownloading}
         onPress={() => void downloadPdf()}
+        title={savedFile ? 'Unduh ulang bacaan (PDF)' : 'Unduh bacaan (PDF)'}
       />
+
       {savedFile ? (
-        <>
-          <Button
-            title="Buka PDF"
-            variant="secondary"
-            loading={isOpening}
-            disabled={busy}
-            onPress={() => void openPdf()}
-          />
-          <Button
-            title="Bagikan PDF"
-            variant="secondary"
-            loading={isSharing}
-            disabled={busy}
-            onPress={() => void sharePdf()}
-          />
-        </>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              disabled={busy}
+              loading={isOpening}
+              onPress={() => void openPdf()}
+              title="Buka PDF"
+              variant="secondary"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              disabled={busy}
+              loading={isSharing}
+              onPress={() => void sharePdf()}
+              title="Bagikan PDF"
+              variant="secondary"
+            />
+          </View>
+        </View>
       ) : null}
+
       {actionMessage ? (
         <AppText
           accessibilityRole="alert"
-          style={{ marginTop: spacing.xs }}
+          variant="caption"
+          style={{ color: colors.success, marginTop: spacing.xs }}
         >
           {actionMessage}
         </AppText>
@@ -220,11 +324,17 @@ export function UnitReadingDownload({
       {actionError ? (
         <AppText
           accessibilityRole="alert"
-          style={{ marginTop: spacing.xs }}
+          variant="caption"
+          style={{ color: colors.danger, marginTop: spacing.xs }}
         >
           {actionError}
         </AppText>
       ) : null}
     </View>
   );
+
+  if (cardMode) {
+    return <Card style={{ padding: spacing.lg }}>{content}</Card>;
+  }
+  return content;
 }

@@ -57,6 +57,8 @@ Tolak penghapusan modul jika terdapat riwayat tes (`test_attempts`) untuk modul 
 
 Tidak ada keputusan produk terbuka dari daftar PRD 7.4 dan EC-12/EC-22 yang diminta. Ini tidak menyatakan database suatu environment kosong atau seluruh keputusan sudah diimplementasikan.
 
+- **Beranda — progres keseluruhan:** Apakah backend akan menyediakan persentase progres keseluruhan milik Learner pada `GET /api/home`? Kontrak saat ini hanya mengirim `continue_learning`; aplikasi menyembunyikan baris persentase dan tidak menghitungnya sendiri sampai kontrak server tersedia.
+
 ## 6. Materi Singkat dan Impor Dokumen
 
 - Tautan unit dapat berupa URL YouTube yang valid (`youtube.com/watch`, `youtu.be`, `shorts`, atau `embed`) atau URL file video langsung. Pemutar Admin dan Learner menggunakan embed YouTube hanya dari ID yang diekstrak dan divalidasi server; URL YouTube asli tidak dipakai langsung sebagai `iframe src`. Video privat atau yang melarang embedding dapat gagal diputar dan harus diganti dengan sumber yang mendukung embed.

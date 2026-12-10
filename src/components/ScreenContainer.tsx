@@ -1,3 +1,6 @@
+import { useFocusEffect } from 'expo-router';
+import { setStatusBarStyle, type StatusBarStyle } from 'expo-status-bar';
+import { useCallback, type PropsWithChildren } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -6,7 +9,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import type { PropsWithChildren } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -15,6 +17,7 @@ type ScreenContainerProps = PropsWithChildren<{
   contentContainerStyle?: StyleProp<ViewStyle>;
   centered?: boolean;
   scroll?: boolean;
+  statusBarStyle?: StatusBarStyle;
 }>;
 
 export function ScreenContainer({
@@ -22,15 +25,24 @@ export function ScreenContainer({
   contentContainerStyle,
   centered = false,
   scroll = true,
+  statusBarStyle = 'dark',
 }: ScreenContainerProps) {
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(statusBarStyle);
+    }, [statusBarStyle])
+  );
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1 }}
+      style={{
+        backgroundColor: colors.screenBackground,
+        backgroundImage: colors.screenGradient,
+        flex: 1,
+      }}
     >
-      <SafeAreaView
-        style={{ backgroundColor: colors.background, flex: 1 }}
-      >
+      <SafeAreaView style={{ flex: 1 }}>
         {scroll ? (
           <ScrollView
             contentContainerStyle={[

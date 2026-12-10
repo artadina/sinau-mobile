@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
 import { ApiError } from '../../../api/client';
 import { useAuth } from '../../../auth/AuthProvider';
 import { AppText } from '../../../components/AppText';
+import { BackHeader } from '../../../components/BackHeader';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { ScreenContainer } from '../../../components/ScreenContainer';
@@ -40,14 +40,12 @@ export default function DeleteAccountScreen() {
   };
 
   return (
-    <ScreenContainer>
-      <Button title="Kembali" variant="text" onPress={() => router.back()} />
-      <AppText
-        variant="title"
-        style={{ color: colors.danger, marginBottom: spacing.xxs }}
-      >
-        Hapus akun
-      </AppText>
+    <ScreenContainer contentContainerStyle={{ paddingTop: spacing.md }}>
+      <BackHeader
+        accessibilityHint="Kembali ke layar profil"
+        title="Hapus akun"
+        titleColor={colors.danger}
+      />
       <AppText
         variant="body"
         style={{ color: colors.textMuted, marginBottom: spacing.lg }}

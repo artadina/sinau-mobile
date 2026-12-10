@@ -14,6 +14,12 @@ export const typography = {
     fontSize: 20,
     lineHeight: 28,
   },
+  metric: {
+    color: colors.text,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 24,
+    lineHeight: 32,
+  },
   question: {
     color: colors.text,
     fontFamily: 'PlusJakartaSans_600SemiBold',
