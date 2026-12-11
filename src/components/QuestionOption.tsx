@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { AppText } from './AppText';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
+import { htmlToPlainText } from '../utils/htmlText';
 
 type QuestionOptionProps = {
   letter: string;
@@ -21,11 +22,13 @@ export function QuestionOption({
   disabled = false,
   onPress,
 }: QuestionOptionProps) {
+  const cleanLabel = htmlToPlainText(label);
+
   if (multiSelect) {
     return (
       <Pressable
         accessibilityRole="checkbox"
-        accessibilityLabel={`Pilihan ${letter}: ${label}${selected ? ', dicentang' : ''}`}
+        accessibilityLabel={`Pilihan ${letter}: ${cleanLabel}${selected ? ', dicentang' : ''}`}
         accessibilityState={{ checked: selected, disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -76,7 +79,7 @@ export function QuestionOption({
           >
             {letter}.{' '}
           </AppText>
-          {label}
+          {cleanLabel}
         </AppText>
       </Pressable>
     );
@@ -85,7 +88,7 @@ export function QuestionOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={`Pilihan ${letter}: ${label}${selected ? ', dipilih' : ''}`}
+      accessibilityLabel={`Pilihan ${letter}: ${cleanLabel}${selected ? ', dipilih' : ''}`}
       accessibilityState={{ checked: selected, disabled, selected }}
       disabled={disabled}
       onPress={onPress}
@@ -122,7 +125,7 @@ export function QuestionOption({
         </AppText>
       </View>
       <AppText variant="body" style={{ flex: 1 }}>
-        {label}
+        {cleanLabel}
       </AppText>
       {selected ? (
         <AppText

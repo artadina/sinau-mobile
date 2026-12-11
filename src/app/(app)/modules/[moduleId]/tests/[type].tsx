@@ -20,6 +20,7 @@ import {
   type TestType,
 } from '../../../../../api/tests';
 import { ApiError } from '../../../../../api/client';
+import { getModuleHistory } from '../../../../../api/history';
 import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
 import { BadgeCelebrationModal } from '../../../../../components/BadgeCelebrationModal';
@@ -27,6 +28,7 @@ import { Button } from '../../../../../components/Button';
 import { CertificateCard } from '../../../../../components/CertificateCard';
 import { ConfirmDialog } from '../../../../../components/ConfirmDialog';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { HtmlText } from '../../../../../components/HtmlText';
 import { LoadingState } from '../../../../../components/LoadingState';
 import { ProgressBar } from '../../../../../components/ProgressBar';
 import { QuestionOption } from '../../../../../components/QuestionOption';
@@ -95,12 +97,24 @@ export default function TestScreen() {
     if (!moduleId || !type) throw new Error('Tes tidak dapat ditemukan.');
     const info = await getTestInfo(moduleId, type);
     if (info.status !== 'selesai') return { info, result: null };
-    if (info.attempt_id == null) {
+    let attemptId = info.attempt_id ?? null;
+    if (attemptId === null) {
+      const history = await getModuleHistory(moduleId);
+      attemptId =
+        type === 'pre'
+          ? history.comparison.pre_attempt_id ??
+            history.attempts.find((attempt) => attempt.type === 'pre')?.id ??
+            null
+          : history.comparison.post_attempt_id ??
+            history.attempts.find((attempt) => attempt.type === 'post')?.id ??
+            null;
+    }
+    if (attemptId === null) {
       throw new Error('Hasil tes belum tersedia. Silakan coba lagi.');
     }
     return {
       info,
-      result: await getTestResult(info.attempt_id),
+      result: await getTestResult(attemptId),
     };
   }, [moduleId, type]);
   const { state, retry } = useApiData(load, { refreshOnFocus: true });
@@ -466,6 +480,11 @@ export default function TestScreen() {
     return (
       <ScreenContainer centered>
         <ErrorState message={state.message} onRetry={retry} />
+        <Button
+          title="Kembali ke modul"
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </ScreenContainer>
     );
   }
@@ -679,7 +698,7 @@ export default function TestScreen() {
             {result.appreciation}
           </AppText>
         </View>
-        {result.results.map((item) => (
+        {(result.results ?? []).map((item) => (
           <ResultItem key={item.question_id} item={item} />
         ))}
         {newCertificates?.module ? (
@@ -741,6 +760,11 @@ export default function TestScreen() {
               title="Lihat riwayat"
               variant="secondary"
               onPress={openHistory}
+            />
+            <Button
+              title="Kembali ke modul"
+              variant="secondary"
+              onPress={leaveToModule}
             />
           </>
         )}
@@ -819,9 +843,12 @@ export default function TestScreen() {
             showsVerticalScrollIndicator={false}
             style={{ flex: 1 }}
           >
-            <AppText variant="question" style={{ marginBottom: spacing.lg }}>
-              {question.question_text}
-            </AppText>
+            <HtmlText
+              variant="question"
+              html={question.question_text}
+              horizontalInset={spacing.lg * 2}
+              style={{ marginBottom: spacing.lg }}
+            />
             {question.question_format === 'checkbox' ? (
               <View
                 style={{

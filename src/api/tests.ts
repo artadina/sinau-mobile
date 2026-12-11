@@ -1,6 +1,16 @@
 import { api } from './client';
 import type { Badge } from './history';
+import {
+  getCachedTestResultItems,
+  saveCachedTestResultItems,
+} from '../storage/testResults';
 import { parseCertificatePair, type CertificatePair } from '../utils/certificates';
+import {
+  mergeResultItemWithCache,
+  normalizeResultItem,
+  type NormalizedResultItem,
+  type RawTestResultItem,
+} from '../utils/testResults';
 
 export type TestType = 'pre' | 'post';
 export type TestInfoStatus =
@@ -51,7 +61,7 @@ export type TestResultItem = {
   options: Record<string, string>;
   learner_answers: string[];
   correct_keys: string[];
-  is_correct: boolean;
+  is_correct: boolean | null;
   explanation: string;
 };
 
@@ -105,18 +115,54 @@ export async function saveTestAnswers(
   });
 }
 
+function normalizeTestResultPayload(
+  raw: TestResult,
+  cachedItems: NormalizedResultItem[] = []
+): TestResult {
+  const cacheByQuestionId = new Map(
+    cachedItems.map((entry) => [entry.question_id, entry])
+  );
+  const rawItems = Array.isArray(raw.results) ? raw.results : [];
+  const normalizedResults: TestResultItem[] = rawItems.map((entry, index) => {
+    const normalized = normalizeResultItem(
+      entry as unknown as RawTestResultItem,
+      raw.score
+    );
+    const merged = mergeResultItemWithCache(
+      normalized,
+      cacheByQuestionId.get(normalized.question_id)
+    );
+    return {
+      question_id: merged.question_id,
+      position: merged.position ?? index + 1,
+      question_text: merged.question_text,
+      options: merged.options,
+      learner_answers: merged.learner_answers,
+      correct_keys: merged.correct_keys,
+      is_correct: merged.is_correct,
+      explanation: merged.explanation,
+    };
+  });
+
+  return {
+    ...raw,
+    results: normalizedResults,
+    certificates: parseCertificatePair(raw.certificates),
+  };
+}
+
 // FR-L20, FR-L21, AC-22, AC-28: score, answer keys, and badge come from the server.
 export async function finishTest(attemptId: number) {
   const response = await api<{ message: string; data: TestResult }>(
     `/api/test-attempts/${encodeURIComponent(String(attemptId))}/finish`,
     { method: 'POST' }
   );
+  const cachedItems = await getCachedTestResultItems(attemptId);
+  const normalized = normalizeTestResultPayload(response.data, cachedItems);
+  await saveCachedTestResultItems(attemptId, normalized.results);
   return {
     ...response,
-    data: {
-      ...response.data,
-      certificates: parseCertificatePair(response.data.certificates),
-    },
+    data: normalized,
   };
 }
 
@@ -124,5 +170,8 @@ export async function getTestResult(attemptId: number) {
   const response = await api<ApiResponse<TestResult>>(
     `/api/test-attempts/${encodeURIComponent(String(attemptId))}/result`
   );
-  return response.data;
+  const cachedItems = await getCachedTestResultItems(attemptId);
+  const normalized = normalizeTestResultPayload(response.data, cachedItems);
+  await saveCachedTestResultItems(attemptId, normalized.results);
+  return normalized;
 }

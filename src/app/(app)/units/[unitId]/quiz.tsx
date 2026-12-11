@@ -14,6 +14,7 @@ import { AppText } from '../../../../components/AppText';
 import { Button } from '../../../../components/Button';
 import { ConfirmDialog } from '../../../../components/ConfirmDialog';
 import { ErrorState } from '../../../../components/ErrorState';
+import { HtmlText } from '../../../../components/HtmlText';
 import { LoadingState } from '../../../../components/LoadingState';
 import { QuestionOption } from '../../../../components/QuestionOption';
 import { QuestionProgress } from '../../../../components/QuestionProgress';
@@ -481,9 +482,12 @@ export default function UnitQuizScreen() {
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
         >
-          <AppText variant="question" style={{ marginBottom: spacing.lg }}>
-            {question.question_text}
-          </AppText>
+          <HtmlText
+            variant="question"
+            html={question.question_text}
+            horizontalInset={spacing.lg * 2}
+            style={{ marginBottom: spacing.lg }}
+          />
           {question.question_format === 'checkbox' ? (
             <View
               style={{

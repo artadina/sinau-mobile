@@ -2,8 +2,10 @@ import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import {
   PlusJakartaSans_400Regular,
+  PlusJakartaSans_400Regular_Italic,
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
+  PlusJakartaSans_700Bold_Italic,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -18,8 +20,10 @@ import { spacing } from '../theme/spacing';
 export default function RootLayout() {
   const [loaded] = useFonts({
     PlusJakartaSans_400Regular,
+    PlusJakartaSans_400Regular_Italic,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
+    PlusJakartaSans_700Bold_Italic,
   });
 
   useEffect(() => {

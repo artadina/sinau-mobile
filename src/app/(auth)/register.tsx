@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { AppText } from '../../components/AppText';
@@ -133,23 +133,37 @@ export default function RegisterScreen() {
         </AppText>
       ) : null}
       <Button title="Daftar" loading={processing} onPress={submit} />
-      <AppText
-        variant="body"
+      <View
         style={{
-          color: colors.textMuted,
-          marginTop: spacing.lg,
-          textAlign: 'center',
+          alignItems: 'center',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.xxs,
+          justifyContent: 'center',
+          marginTop: spacing.sm,
+          minHeight: spacing.tapMin,
         }}
       >
-        Sudah punya akun?{' '}
+        <AppText variant="body" style={{ color: colors.textMuted }}>
+          Sudah punya akun?
+        </AppText>
         <Link href="/login" asChild>
-          <Pressable accessibilityRole="link">
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            style={({ pressed }) => ({
+              justifyContent: 'center',
+              minHeight: spacing.tapMin,
+              opacity: pressed ? 0.7 : 1,
+              paddingHorizontal: spacing.xxs,
+            })}
+          >
             <AppText variant="bodyStrong" style={{ color: colors.primary }}>
               Masuk
             </AppText>
           </Pressable>
         </Link>
-      </AppText>
+      </View>
     </ScreenContainer>
   );
 }

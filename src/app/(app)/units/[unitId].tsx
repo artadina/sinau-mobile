@@ -546,7 +546,8 @@ export default function UnitScreen() {
               borderTopLeftRadius: spacing.sheetRadius,
               borderTopRightRadius: spacing.sheetRadius,
               flex: 1,
-              padding: spacing.xl,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.lg,
               paddingBottom: spacing.xl,
             }}
           >
@@ -591,17 +592,28 @@ export default function UnitScreen() {
                 <AppText variant="body">{unit.learning_objective}</AppText>
               </Card>
             ) : null}
-            <View style={{ marginTop: spacing.xl }}>
-              <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
+            <Card
+              style={{
+                marginBottom: 0,
+                marginTop: spacing.md,
+                padding: spacing.md,
+              }}
+            >
+              <AppText variant="heading" style={{ marginBottom: spacing.xs }}>
                 Materi singkat
               </AppText>
               <UnitReadingContent
-                unitId={String(unit.id)}
+                horizontalInset={(spacing.lg + spacing.md) * 2}
                 html={unit.reading_content}
+                unitId={String(unit.id)}
               />
-            </View>
+            </Card>
             <UnitReadingDownload
               unitId={unit.id}
+              unitTitle={unit.title}
+              moduleTitle={unit.module.title}
+              learningObjective={unit.learning_objective}
+              readingHtml={unit.reading_content}
               available={readingPdf?.available}
               reason={readingPdf?.reason}
             />

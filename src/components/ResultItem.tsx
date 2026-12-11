@@ -3,18 +3,49 @@ import { SymbolView } from 'expo-symbols';
 import type { TestResultItem } from '../api/tests';
 import { AppText } from './AppText';
 import { Card } from './Card';
+import { HtmlText } from './HtmlText';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
+import { htmlToPlainText } from '../utils/htmlText';
 
-function answerLabels(keys: string[], options: Record<string, string>) {
-  if (keys.length === 0) return 'Belum dijawab';
-  return keys
-    .map((key) => `${key}. ${options[key] ?? key}`)
+type ResultItemInput = Omit<TestResultItem, 'position'> & {
+  position?: number;
+  learner_answers?: string[] | null;
+  learner_answer?: string | string[] | null;
+  selected_keys?: string[] | null;
+  correct_keys?: string[] | null;
+  correct_key?: string | string[] | null;
+  options?: Record<string, string> | null;
+  explanation?: string | null;
+};
+
+function toKeyArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((entry): entry is string => typeof entry === 'string');
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    return [value.trim()];
+  }
+  return [];
+}
+
+function answerLabels(
+  keys: string[] | null | undefined,
+  options: Record<string, string> | null | undefined
+) {
+  const safeKeys = toKeyArray(keys);
+  if (safeKeys.length === 0) return 'Belum dijawab';
+  const safeOptions = options ?? {};
+  return safeKeys
+    .map((key) => {
+      const rawOption = safeOptions[key] ?? key;
+      return `${key}. ${htmlToPlainText(rawOption)}`;
+    })
     .join(', ');
 }
 
 type ResultItemProps = {
-  item: Omit<TestResultItem, 'position'> & { position?: number };
+  item: ResultItemInput;
   incorrectLabel?: string;
 };
 
@@ -27,6 +58,14 @@ export function ResultItem({
   const statusBorder = item.is_correct
     ? colors.successBorder
     : colors.dangerBorder;
+  const learnerKeys = toKeyArray(
+    item.learner_answers ?? item.selected_keys ?? item.learner_answer
+  );
+  const correctKeys = toKeyArray(item.correct_keys ?? item.correct_key);
+  const explanationHtml =
+    htmlToPlainText(item.explanation).length > 0 && item.explanation
+      ? item.explanation
+      : 'Belum ada pembahasan.';
 
   return (
     <Card>
@@ -96,9 +135,12 @@ export function ResultItem({
         </View>
       </View>
 
-      <AppText variant="question" style={{ marginBottom: spacing.md }}>
-        {item.question_text}
-      </AppText>
+      <HtmlText
+        variant="question"
+        html={item.question_text}
+        horizontalInset={(spacing.lg + spacing.md) * 2}
+        style={{ marginBottom: spacing.md }}
+      />
 
       <View
         style={{
@@ -135,7 +177,7 @@ export function ResultItem({
             lineHeight: 21,
           }}
         >
-          {answerLabels(item.learner_answers, item.options)}
+          {answerLabels(learnerKeys, item.options)}
         </AppText>
       </View>
 
@@ -170,7 +212,7 @@ export function ResultItem({
             lineHeight: 21,
           }}
         >
-          {answerLabels(item.correct_keys, item.options)}
+          {answerLabels(correctKeys, item.options)}
         </AppText>
       </View>
 
@@ -197,7 +239,11 @@ export function ResultItem({
         >
           Pembahasan
         </AppText>
-        <AppText variant="body">{item.explanation}</AppText>
+        <HtmlText
+          variant="body"
+          html={explanationHtml}
+          horizontalInset={(spacing.lg + spacing.md * 2) * 2}
+        />
       </View>
     </Card>
   );

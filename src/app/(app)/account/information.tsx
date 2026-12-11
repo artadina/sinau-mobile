@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
@@ -120,6 +121,11 @@ export default function AccountInformationScreen() {
       // FR-L05, AB-16: email tidak dapat diubah melalui endpoint profil.
       await updateProfile(name.trim(), businessName.trim());
       setSaved(true);
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/(app)/(tabs)/profile');
+      }
     } catch (saveError) {
       if (saveError instanceof ApiError && saveError.status === 422) {
         setFieldErrors(saveError.fieldErrors ?? {});

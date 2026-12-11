@@ -178,6 +178,30 @@ export async function apiFile(path: string): Promise<Uint8Array> {
   return bytes;
 }
 
+function parsePdfFilename(
+  contentDisposition: string | null,
+  fallbackName: string
+) {
+  if (!contentDisposition) return fallbackName;
+  let rawName: string | undefined;
+  const utf8Match = contentDisposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      rawName = decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      rawName = utf8Match[1].trim();
+    }
+  } else {
+    rawName = contentDisposition
+      .match(/filename\s*=\s*"?([^";]+)"?/i)?.[1]
+      ?.trim();
+  }
+  if (!rawName) return fallbackName;
+  const clean = rawName.replace(/[\\/]+/g, '_').replace(/^"+|"+$/g, '');
+  if (!clean) return fallbackName;
+  return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
+}
+
 export async function apiDownloadFile(
   path: string,
   destination: Directory,
@@ -189,50 +213,98 @@ export async function apiDownloadFile(
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  try {
-    return await File.downloadFileAsync(`${BASE_URL}${path}`, destination, {
-      headers,
-      idempotent: true,
-      onProgress,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    const statusMatch = message.match(
-      /status(?:\s+code)?\s*[:=]?\s*(\d{3})/i
-    );
-    const status = statusMatch ? Number(statusMatch[1]) : undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
 
-    if (status === 401) {
-      await unauthorizedHandler?.();
-      throw new ApiError(
-        'Sesi login Anda sudah berakhir. Silakan masuk kembali.',
-        401
-      );
-    }
-    if (status === 403) {
-      throw new ApiError(
-        'Bacaan ini belum bisa diunduh. Pastikan unit tersedia untuk akunmu.',
-        403
-      );
-    }
-    if (status !== undefined) {
-      throw new ApiError(
-        status === 404
-          ? 'Bacaan tidak tersedia untuk unit ini.'
-          : 'PDF bacaan belum bisa diunduh. Silakan coba lagi.',
-        status
-      );
-    }
-    if (
-      /ENOSPC|NO_SPACE|disk full|no space|quota|insufficient storage|permission|access denied|failed to create|EACCES/i.test(
-        message
-      )
-    ) {
-      throw error;
-    }
+  let res: Response;
+  try {
+    onProgress({ bytesWritten: 0, totalBytes: 1 });
+    res = await fetch(`${BASE_URL}${path}`, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+  } catch {
     throw new ApiError(
       'Tidak bisa terhubung. Periksa koneksi internetmu lalu coba lagi.',
       0
     );
+  } finally {
+    clearTimeout(timer);
   }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) {
+      await unauthorizedHandler?.();
+      throw new ApiError(
+        data?.message ?? 'Sesi login Anda sudah berakhir. Silakan masuk kembali.',
+        401,
+        undefined,
+        data?.code
+      );
+    }
+    if (res.status === 403) {
+      throw new ApiError(
+        data?.message ??
+          'Bacaan ini belum bisa diunduh. Pastikan unit tersedia untuk akunmu.',
+        403,
+        undefined,
+        data?.code
+      );
+    }
+    if (res.status === 404) {
+      throw new ApiError(
+        data?.message ?? 'Bacaan tidak tersedia untuk unit ini.',
+        404,
+        undefined,
+        data?.code
+      );
+    }
+    if (res.status === 429) {
+      throw new ApiError(
+        data?.message ?? 'Permintaan terlalu sering. Tunggu sebentar lalu coba lagi.',
+        429,
+        undefined,
+        data?.code
+      );
+    }
+    throw new ApiError(
+      data?.message ?? 'PDF bacaan belum bisa diunduh. Silakan coba lagi.',
+      res.status,
+      undefined,
+      data?.code
+    );
+  }
+
+  const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
+  if (contentType && !contentType.includes('application/pdf')) {
+    throw new ApiError('Server tidak mengirim berkas PDF bacaan.', res.status);
+  }
+
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length === 0) {
+    throw new ApiError('Berkas PDF bacaan kosong.', res.status);
+  }
+  onProgress({ bytesWritten: bytes.length, totalBytes: bytes.length });
+
+  const fileName = parsePdfFilename(
+    res.headers.get('content-disposition'),
+    `sinau-bacaan-${Date.now()}.pdf`
+  );
+
+  let existing: File | undefined;
+  try {
+    const found = destination
+      .list()
+      .find((item) => item instanceof File && item.name === fileName);
+    if (found instanceof File) existing = found;
+  } catch {
+    existing = undefined;
+  }
+
+  const file = existing ?? destination.createFile(fileName, 'application/pdf');
+  file.create({ overwrite: true });
+  await file.write(bytes);
+  return file;
 }

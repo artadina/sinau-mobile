@@ -16,6 +16,11 @@ import {
   clampDownloadPercentage,
   readingDownloadErrorMessage,
 } from '../utils/readingDownload';
+import {
+  generateLocalUnitReadingPdf,
+  isSizeLimitPdfReason,
+  shouldFallbackToLocalReadingPdf,
+} from '../utils/readingPdfFallback';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -24,6 +29,9 @@ import { ProgressBar } from './ProgressBar';
 export function UnitReadingDownload({
   unitId,
   unitTitle,
+  moduleTitle,
+  learningObjective,
+  readingHtml,
   available,
   reason,
   archived = false,
@@ -31,6 +39,9 @@ export function UnitReadingDownload({
 }: {
   unitId: number;
   unitTitle?: string;
+  moduleTitle?: string;
+  learningObjective?: string | null;
+  readingHtml?: string | null;
   available?: boolean;
   reason?: string;
   archived?: boolean;
@@ -74,7 +85,10 @@ export function UnitReadingDownload({
     void Promise.resolve().then(refreshSavedFile);
   }, [refreshSavedFile]);
 
-  const canDownload = !archived && available === true;
+  const hasReadingHtml = Boolean(readingHtml?.trim());
+  const sizeLimitFallbackOnly =
+    available === false && hasReadingHtml && isSizeLimitPdfReason(reason);
+  const canDownload = !archived && (available !== false || sizeLimitFallbackOnly);
 
   const downloadPdf = useCallback(async () => {
     if (!canDownload) return;
@@ -84,15 +98,48 @@ export function UnitReadingDownload({
     setActionMessage(null);
     try {
       const directory = await Directory.pickDirectoryAsync();
-      const file = await downloadUnitReadingPdf(
-        unitId,
-        directory,
-        ({ bytesWritten, totalBytes }) => {
-          setDownloadPercentage(
-            clampDownloadPercentage(bytesWritten, totalBytes)
+      let file: File;
+      if (sizeLimitFallbackOnly && readingHtml) {
+        file = await generateLocalUnitReadingPdf({
+          unitId,
+          unitTitle,
+          moduleTitle,
+          learningObjective,
+          readingHtml,
+          destination: directory,
+          onProgress: setDownloadPercentage,
+        });
+      } else {
+        try {
+          file = await downloadUnitReadingPdf(
+            unitId,
+            directory,
+            ({ bytesWritten, totalBytes }) => {
+              setDownloadPercentage(
+                clampDownloadPercentage(bytesWritten, totalBytes)
+              );
+            }
           );
+        } catch (downloadError) {
+          if (
+            readingHtml &&
+            shouldFallbackToLocalReadingPdf(downloadError, readingHtml)
+          ) {
+            setDownloadPercentage(10);
+            file = await generateLocalUnitReadingPdf({
+              unitId,
+              unitTitle,
+              moduleTitle,
+              learningObjective,
+              readingHtml,
+              destination: directory,
+              onProgress: setDownloadPercentage,
+            });
+          } else {
+            throw downloadError;
+          }
         }
-      );
+      }
       if (!file.exists || file.size === 0) {
         throw new Error('PDF bacaan belum berhasil disimpan ke perangkat.');
       }
@@ -113,7 +160,15 @@ export function UnitReadingDownload({
     } finally {
       setIsDownloading(false);
     }
-  }, [canDownload, unitId]);
+  }, [
+    canDownload,
+    learningObjective,
+    moduleTitle,
+    readingHtml,
+    sizeLimitFallbackOnly,
+    unitId,
+    unitTitle,
+  ]);
 
   const openPdf = useCallback(async () => {
     if (!savedFile) return;
@@ -168,7 +223,7 @@ export function UnitReadingDownload({
   const downloadDisabled = !canDownload || busy || isChecking;
   const disabledReason = archived
     ? 'Modul ini sudah tidak aktif. Unduhan baru tidak tersedia.'
-    : available !== true
+    : !canDownload && available === false
       ? reason ?? 'Unduhan PDF belum tersedia untuk unit ini.'
       : null;
 

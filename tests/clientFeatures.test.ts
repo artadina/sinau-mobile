@@ -1,4 +1,10 @@
 import { parseCertificatePair } from '../src/utils/certificates';
+import {
+  decodeHtmlEntities,
+  hasHtmlTags,
+  htmlToPlainText,
+  normalizeCompactHtml,
+} from '../src/utils/htmlText';
 import { certificateDownloadErrorMessage } from '../src/utils/certificateDownload';
 import { clampProgressPercentage } from '../src/utils/moduleProgress';
 import {
@@ -777,6 +783,134 @@ assertEqual(
     quizScreenSource.includes('markUnitQuizCompleted'),
   true,
   'Unit screen switches quiz button to Kerjakan kuis ulang after completion'
+);
+
+const loginSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(auth)', 'login.tsx'),
+  'utf8'
+);
+const registerSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(auth)', 'register.tsx'),
+  'utf8'
+);
+assertEqual(
+  loginSource.includes("flexDirection: 'row'") &&
+    loginSource.includes("alignItems: 'center'") &&
+    registerSource.includes("flexDirection: 'row'") &&
+    registerSource.includes("alignItems: 'center'"),
+  true,
+  'Auth screens align inline Daftar and Masuk links in centered flex rows'
+);
+
+const readingDownloadComponentSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'UnitReadingDownload.tsx'),
+  'utf8'
+);
+assertEqual(
+  accountInfoSource.includes("router.replace('/(app)/(tabs)/profile')") &&
+    testScreenSource.includes('getModuleHistory') &&
+    readingDownloadComponentSource.includes('available !== false') &&
+    readingDownloadErrorMessage({ status: 404 }) ===
+      'Bacaan PDF belum tersedia untuk unit ini.',
+  true,
+  'Edit profile redirects back, completed tests resolve attemptId via history, and PDF download is enabled unless available===false'
+);
+
+assertEqual(
+  resultItemSource.includes('toKeyArray') &&
+    resultItemSource.includes('item.learner_answers ?? item.selected_keys ?? item.learner_answer'),
+  true,
+  'ResultItem safely normalizes undefined or singular answer keys'
+);
+
+const readingContentSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'UnitReadingContent.tsx'),
+  'utf8'
+);
+assertEqual(
+  readingContentSource.includes('systemFonts={systemFonts}') &&
+    readingContentSource.includes("'PlusJakartaSans_700Bold'") &&
+    readingContentSource.includes('markerTextStyle') &&
+    readingContentSource.includes('normalizeReadingHtml'),
+  true,
+  'UnitReadingContent registers custom PlusJakartaSans fonts and normalizes spacing cleanly'
+);
+
+const readingPdfFallbackSource = fs.readFileSync(
+  path.join(srcRoot, 'utils', 'readingPdfFallback.ts'),
+  'utf8'
+);
+assertEqual(
+  readingPdfFallbackSource.includes('shouldFallbackToLocalReadingPdf') &&
+    readingPdfFallbackSource.includes('Print.printToFileAsync') &&
+    readingPdfFallbackSource.includes('inlinePrivateReadingImages') &&
+    readingPdfFallbackSource.includes('normalizeReadingHtml') &&
+    !readingPdfFallbackSource.includes('Buffer.from'),
+  true,
+  'readingPdfFallback generates multi-page local PDFs via expo-print with inlined private images and without Node Buffer'
+);
+
+const unitReadingDownloadSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'UnitReadingDownload.tsx'),
+  'utf8'
+);
+assertEqual(
+  unitReadingDownloadSource.includes('shouldFallbackToLocalReadingPdf') &&
+    unitReadingDownloadSource.includes('generateLocalUnitReadingPdf') &&
+    unitReadingDownloadSource.includes('isSizeLimitPdfReason'),
+  true,
+  'UnitReadingDownload falls back to local PDF generation when server rejects oversized reading material'
+);
+
+const unitDetailSource = fs.readFileSync(
+  path.join(srcRoot, 'app', '(app)', 'units', '[unitId].tsx'),
+  'utf8'
+);
+assertEqual(
+  unitDetailSource.includes('readingHtml={unit.reading_content}') &&
+    unitDetailSource.includes('unitTitle={unit.title}'),
+  true,
+  'Unit detail passes unit reading HTML and metadata to UnitReadingDownload'
+);
+
+assertEqual(
+  hasHtmlTags('<p>Sebuah merek minuman kopi lokal</p>'),
+  true,
+  'hasHtmlTags detects HTML tags in question prompts'
+);
+assertEqual(
+  hasHtmlTags('Pertanyaan tanpa tag HTML'),
+  false,
+  'hasHtmlTags returns false for plain text prompts'
+);
+assertEqual(
+  normalizeCompactHtml('<p>Strategi <strong>brand</strong>&nbsp;lokal</p>'),
+  '<span>Strategi <strong>brand</strong>&nbsp;lokal</span>',
+  'normalizeCompactHtml unwraps a single paragraph while keeping inline formatting'
+);
+assertEqual(
+  htmlToPlainText('<p>Pilihan &amp; jawaban &quot;utama&quot;<br />Baris 2</p>'),
+  'Pilihan & jawaban "utama"\nBaris 2',
+  'htmlToPlainText strips tags and decodes HTML entities cleanly'
+);
+assertEqual(
+  decodeHtmlEntities('A &ndash; B &amp; C &#39;D&#39;'),
+  "A – B & C 'D'",
+  'decodeHtmlEntities decodes named and numeric entities'
+);
+
+const htmlTextComponentSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'HtmlText.tsx'),
+  'utf8'
+);
+assertEqual(
+  htmlTextComponentSource.includes('RenderHTML') &&
+    quizScreenSource.includes('<HtmlText') &&
+    testScreenSource.includes('<HtmlText') &&
+    resultItemSource.includes('<HtmlText') &&
+    questionOptionSource.includes('htmlToPlainText(label)'),
+  true,
+  'Unit quiz, pre/posttest, options, and results render HTML safely without raw tags'
 );
 
 console.log('Client feature regression checks passed.');

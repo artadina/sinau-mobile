@@ -67,6 +67,9 @@ export function readingDownloadErrorMessage(error: unknown) {
   if (status === 403) {
     return 'Bacaan ini belum bisa diunduh. Pastikan unit tersedia untuk akunmu.';
   }
+  if (status === 404) {
+    return 'Bacaan PDF belum tersedia untuk unit ini.';
+  }
   if (status === 0) {
     return 'Tidak bisa terhubung. Periksa koneksi internet lalu coba lagi.';
   }
@@ -89,7 +92,15 @@ export function readingDownloadErrorMessage(error: unknown) {
     return 'Folder tidak dapat digunakan. Pilih folder lain lalu coba lagi.';
   }
   if (
+    typeof status === 'number' &&
+    status >= 400 &&
+    message.trim().length > 0
+  ) {
+    return message;
+  }
+  if (
     message.startsWith('PDF ') ||
+    message.startsWith('Server ') ||
     message.startsWith('Fitur berbagi') ||
     message.startsWith('Berkas ') ||
     message.startsWith('Belum ada aplikasi') ||
