@@ -10,7 +10,11 @@ import { shadows } from '../theme/shadows';
 import { spacing } from '../theme/spacing';
 import { formatDuration } from '../utils/formatDuration';
 import { getModuleLearningState } from '../utils/moduleFilter';
-import { clampProgressPercentage } from '../utils/moduleProgress';
+import {
+  clampProgressPercentage,
+  formatModuleCreatorName,
+  formatModuleLearnerCount,
+} from '../utils/moduleProgress';
 import { AppText } from './AppText';
 import { ProgressBar } from './ProgressBar';
 
@@ -62,11 +66,21 @@ export function ModuleCard({ module }: { module: ModuleSummary }) {
     (isCompleted
       ? `${module.active_unit_count} unit tuntas`
       : `${module.active_unit_count} unit`);
+  const learnerCountLabel = formatModuleLearnerCount(module.learner_count);
+  const creatorLabel = formatModuleCreatorName(module.creator_name);
 
   return (
     <Pressable
       accessibilityHint="Buka detail modul"
-      accessibilityLabel={`${module.title}, progres ${progressValue}%, ${progressLabel}`}
+      accessibilityLabel={[
+        module.title,
+        creatorLabel,
+        `progres ${progressValue}%`,
+        progressLabel,
+        learnerCountLabel,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityRole="button"
       style={({ pressed }) => ({
         marginBottom: spacing.md,
@@ -144,19 +158,52 @@ export function ModuleCard({ module }: { module: ModuleSummary }) {
                 />
               </View>
             )}
-            <AppText
-              variant="caption"
-              style={{
-                color: mutedColor,
-                flexShrink: 1,
-                fontFamily: 'PlusJakartaSans_600SemiBold',
-                fontSize: 13,
-                lineHeight: 18,
-              }}
-            >
-              {module.active_unit_count} unit ·{' '}
-              {formatDuration(module.estimated_duration)}
-            </AppText>
+            <View style={{ flex: 1, flexShrink: 1 }}>
+              <AppText
+                variant="caption"
+                style={{
+                  color: mutedColor,
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  fontSize: 13,
+                  lineHeight: 18,
+                }}
+              >
+                {module.active_unit_count} unit ·{' '}
+                {formatDuration(module.estimated_duration)}
+              </AppText>
+              {creatorLabel ? (
+                <View
+                  style={{
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    gap: 4,
+                    marginTop: 2,
+                  }}
+                >
+                  <SymbolView
+                    name={{
+                      ios: 'person.fill',
+                      android: 'person',
+                      web: 'person',
+                    }}
+                    size={13}
+                    tintColor={mutedColor}
+                  />
+                  <AppText
+                    numberOfLines={1}
+                    variant="caption"
+                    style={{
+                      color: mutedColor,
+                      flexShrink: 1,
+                      fontSize: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    {creatorLabel}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
           </View>
           {isCompleted ? (
             <View
@@ -254,10 +301,56 @@ export function ModuleCard({ module }: { module: ModuleSummary }) {
           style={{
             alignItems: 'center',
             flexDirection: 'row',
-            justifyContent: 'flex-end',
+            gap: spacing.sm,
+            justifyContent: learnerCountLabel ? 'space-between' : 'flex-end',
             marginTop: spacing.md,
           }}
         >
+          {learnerCountLabel ? (
+            <View
+              style={{
+                alignItems: 'center',
+                backgroundColor: isInProgress
+                  ? colors.glassFillLight
+                  : isCompleted
+                    ? colors.surface
+                    : colors.primarySoft,
+                borderColor: isInProgress
+                  ? colors.glassBorderLight
+                  : colors.primaryBorder,
+                borderRadius: spacing.pillRadius,
+                borderWidth: spacing.hairline,
+                flexDirection: 'row',
+                flexShrink: 1,
+                gap: spacing.xxs,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.xxs + 2,
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'person.2.fill',
+                  android: 'group',
+                  web: 'group',
+                }}
+                size={14}
+                tintColor={isInProgress ? colors.goldBadgeBg : colors.primary}
+              />
+              <AppText
+                numberOfLines={1}
+                variant="caption"
+                style={{
+                  color: isInProgress ? colors.surface : colors.primary,
+                  flexShrink: 1,
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
+              >
+                {learnerCountLabel}
+              </AppText>
+            </View>
+          ) : null}
           <View
             style={{
               alignItems: 'center',

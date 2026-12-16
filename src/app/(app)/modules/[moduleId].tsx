@@ -42,7 +42,11 @@ import {
   type ModuleDetailTabKey,
   type TimelineStepItem,
 } from '../../../utils/moduleDetailTimeline';
-import { clampProgressPercentage } from '../../../utils/moduleProgress';
+import {
+  clampProgressPercentage,
+  formatModuleCreatorName,
+  formatModuleLearnerCount,
+} from '../../../utils/moduleProgress';
 
 type OptionalModuleMetadata = ModuleDetail & {
   difficulty?: string | null;
@@ -263,6 +267,8 @@ export default function ModuleDetailScreen() {
 
   const difficulty = module.difficulty?.trim();
   const activeUntil = module.active_until?.trim();
+  const creatorLabel = formatModuleCreatorName(module.creator_name);
+  const learnerCountLabel = formatModuleLearnerCount(module.learner_count);
   const safeBottomPadding = Math.max(insets.bottom, spacing.md);
 
   const scrollableTopContent = (
@@ -285,7 +291,11 @@ export default function ModuleDetailScreen() {
             {difficulty ? (
               <HeaderChip label={`Tingkat: ${difficulty}`} />
             ) : null}
+            {creatorLabel ? <HeaderChip label={creatorLabel} /> : null}
             <HeaderChip label={`${module.units.length} unit`} />
+            {learnerCountLabel ? (
+              <HeaderChip label={learnerCountLabel} />
+            ) : null}
             {activeUntil ? (
               <HeaderChip
                 label={`Tersedia sampai ${formatCertificateShortDate(activeUntil)}`}

@@ -6,7 +6,11 @@ import {
   normalizeCompactHtml,
 } from '../src/utils/htmlText';
 import { certificateDownloadErrorMessage } from '../src/utils/certificateDownload';
-import { clampProgressPercentage } from '../src/utils/moduleProgress';
+import {
+  clampProgressPercentage,
+  formatModuleCreatorName,
+  formatModuleLearnerCount,
+} from '../src/utils/moduleProgress';
 import {
   MODULE_FILTERS,
   filterModules,
@@ -911,6 +915,62 @@ assertEqual(
     questionOptionSource.includes('htmlToPlainText(label)'),
   true,
   'Unit quiz, pre/posttest, options, and results render HTML safely without raw tags'
+);
+
+assertEqual(
+  formatModuleLearnerCount(24),
+  'Diakses 24 learner',
+  'formatModuleLearnerCount formats positive integer learner count'
+);
+assertEqual(
+  formatModuleLearnerCount(0),
+  'Diakses 0 learner',
+  'formatModuleLearnerCount formats zero learner count'
+);
+assertEqual(
+  formatModuleLearnerCount(null),
+  null,
+  'formatModuleLearnerCount omits null or missing learner counts'
+);
+assertEqual(
+  formatModuleLearnerCount(-3),
+  null,
+  'formatModuleLearnerCount rejects negative learner counts'
+);
+
+const moduleCardSource = fs.readFileSync(
+  path.join(srcRoot, 'components', 'ModuleCard.tsx'),
+  'utf8'
+);
+const learningApiSource = fs.readFileSync(
+  path.join(srcRoot, 'api', 'learning.ts'),
+  'utf8'
+);
+assertEqual(
+  learningApiSource.includes('learner_count?: number | null') &&
+    learningApiSource.includes('creator_name?: string | null') &&
+    moduleCardSource.includes('formatModuleLearnerCount(module.learner_count)') &&
+    moduleCardSource.includes('formatModuleCreatorName(module.creator_name)') &&
+    moduleDetailSource.includes('formatModuleLearnerCount(module.learner_count)') &&
+    moduleDetailSource.includes('formatModuleCreatorName(module.creator_name)'),
+  true,
+  'ModuleSummary, ModuleCard, and ModuleDetailScreen surface module learner_count and creator_name'
+);
+
+assertEqual(
+  formatModuleCreatorName('Ayu Pratama'),
+  'Oleh Ayu Pratama',
+  'formatModuleCreatorName formats admin creator name cleanly'
+);
+assertEqual(
+  formatModuleCreatorName('  Ayu Pratama (akun dihapus)  '),
+  'Oleh Ayu Pratama (akun dihapus)',
+  'formatModuleCreatorName preserves soft-deleted admin suffix'
+);
+assertEqual(
+  formatModuleCreatorName('   '),
+  null,
+  'formatModuleCreatorName ignores blank creator names'
 );
 
 console.log('Client feature regression checks passed.');

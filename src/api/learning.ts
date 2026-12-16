@@ -9,9 +9,12 @@ export type ModuleSummary = {
   id: number;
   title: string;
   description: string;
+  creator_name?: string | null;
   cover: string | null;
   active_unit_count: number;
   estimated_duration: number;
+  learner_count?: number | null;
+  popularity_rank?: number | null;
   progress_percentage: number;
   progress: ModuleProgressPosition;
 };
@@ -48,8 +51,10 @@ export type ModuleDetail = {
   id: number;
   title: string;
   description: string;
+  creator_name?: string | null;
   status?: string;
   learning_objectives: string;
+  learner_count?: number | null;
   progress_percentage: number;
   progress?: ModuleProgressPosition;
   steps?: ModuleStep[];
