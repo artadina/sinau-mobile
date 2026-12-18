@@ -20,7 +20,7 @@ import {
   type TestType,
 } from '../../../../../api/tests';
 import { ApiError } from '../../../../../api/client';
-import { getModuleHistory } from '../../../../../api/history';
+import { getBadges, getModuleHistory, type Badge } from '../../../../../api/history';
 import { getModuleDetail } from '../../../../../api/learning';
 import { AppText } from '../../../../../components/AppText';
 import { BadgeCelebrationModal } from '../../../../../components/BadgeCelebrationModal';
@@ -45,10 +45,17 @@ import { recordNewlyIssuedCertificates } from '../../../../../storage/seenCertif
 import { colors } from '../../../../../theme/colors';
 import { shadows } from '../../../../../theme/shadows';
 import { spacing } from '../../../../../theme/spacing';
+import {
+  getPostTestCelebrationTier,
+  POST_TEST_PASSING_SCORE,
+  resolvePostTestBadge,
+} from '../../../../../utils/postTestCelebration';
 
 type TestScreenData = {
   info: TestInfo;
   result: TestResult | null;
+  moduleTitle: string | null;
+  serverBadges: Badge[];
 };
 
 type ActiveAttempt = {
@@ -96,7 +103,9 @@ export default function TestScreen() {
   const load = useCallback(async (): Promise<TestScreenData> => {
     if (!moduleId || !type) throw new Error('Tes tidak dapat ditemukan.');
     const info = await getTestInfo(moduleId, type);
-    if (info.status !== 'selesai') return { info, result: null };
+    if (info.status !== 'selesai') {
+      return { info, result: null, moduleTitle: null, serverBadges: [] };
+    }
     let attemptId = info.attempt_id ?? null;
     if (attemptId === null) {
       const history = await getModuleHistory(moduleId);
@@ -112,9 +121,26 @@ export default function TestScreen() {
     if (attemptId === null) {
       throw new Error('Hasil tes belum tersedia. Silakan coba lagi.');
     }
+    const result = await getTestResult(attemptId);
+    let moduleTitle: string | null = result.badge?.module.title ?? null;
+    let serverBadges: Badge[] = [];
+    if (type === 'post') {
+      const [moduleSettled, badgesSettled] = await Promise.allSettled([
+        getModuleDetail(moduleId),
+        getBadges(),
+      ]);
+      if (moduleSettled.status === 'fulfilled') {
+        moduleTitle = moduleTitle ?? moduleSettled.value.title;
+      }
+      if (badgesSettled.status === 'fulfilled') {
+        serverBadges = badgesSettled.value;
+      }
+    }
     return {
       info,
-      result: await getTestResult(attemptId),
+      result,
+      moduleTitle,
+      serverBadges,
     };
   }, [moduleId, type]);
   const { state, retry } = useApiData(load, { refreshOnFocus: true });
@@ -138,6 +164,10 @@ export default function TestScreen() {
   );
   const [firstUnitId, setFirstUnitId] = useState<number | null>(null);
   const [isOpeningFirstUnit, setIsOpeningFirstUnit] = useState(false);
+  const [postTestModuleTitle, setPostTestModuleTitle] = useState<string | null>(
+    null
+  );
+  const [postTestBadges, setPostTestBadges] = useState<Badge[]>([]);
   const pendingAnswers = useRef<Map<number, string[]>>(new Map());
   const attemptIdRef = useRef<number | null>(null);
   const flushPromise = useRef<Promise<void> | null>(null);
@@ -366,6 +396,28 @@ export default function TestScreen() {
         throw new Error('Jawaban tes belum berhasil disimpan.');
       }
       const response = await finishTest(attemptId);
+      if (response.data.type === 'post' && moduleId) {
+        const [moduleSettled, badgesSettled] = await Promise.allSettled([
+          getModuleDetail(moduleId),
+          getBadges(),
+        ]);
+        if (moduleSettled.status === 'fulfilled') {
+          const module = moduleSettled.value;
+          setPostTestModuleTitle(module.title);
+          const firstUnit = [...module.units].sort(
+            (left, right) => left.sequence_order - right.sequence_order
+          )[0];
+          setFirstUnitId(firstUnit?.id ?? null);
+          setModuleRefreshError(null);
+        } else {
+          setModuleRefreshError(
+            'Progres modul belum bisa diperbarui. Silakan coba lagi.'
+          );
+        }
+        if (badgesSettled.status === 'fulfilled') {
+          setPostTestBadges(badgesSettled.value);
+        }
+      }
       setFinishedResult(response.data);
       if (
         response.data.type === 'post' &&
@@ -376,17 +428,23 @@ export default function TestScreen() {
           response.data.certificates?.milestone,
         ]).catch(() => undefined);
       }
-      // FR-L21, FR-L27, AC-28: award data is only displayed when returned by the server.
+      const celebrationTier =
+        response.data.type === 'post'
+          ? getPostTestCelebrationTier(response.data.score)
+          : 'none';
       if (
         response.data.type === 'post' &&
-        (response.data.badge ||
+        (celebrationTier !== 'none' ||
+          response.data.badge ||
           response.data.certificates?.module ||
           response.data.certificates?.milestone)
       ) {
         setShowCompletionDialog(true);
       }
       setActiveAttempt(null);
-      await refreshModuleAfterFinish();
+      if (response.data.type !== 'post') {
+        await refreshModuleAfterFinish();
+      }
     } catch {
       setFinishError(
         'Jawabanmu tetap aman. Belum bisa menyelesaikan tes. Silakan coba lagi.'
@@ -506,39 +564,67 @@ export default function TestScreen() {
       ? state.data.result
       : null);
   if (result) {
-    // AC-28: display only new awards returned by the post-test finish response.
-    const newBadge =
-      finishedResult?.type === 'post' ? finishedResult.badge : null;
+    const celebrationTier =
+      result.type === 'post'
+        ? getPostTestCelebrationTier(result.score)
+        : 'none';
+    const loadedModuleTitle =
+      state.status === 'ready' ? state.data.moduleTitle : null;
+    const loadedBadges =
+      state.status === 'ready' ? state.data.serverBadges : [];
+    const earnedBadge =
+      result.type === 'post'
+        ? resolvePostTestBadge({
+            type: result.type,
+            score: result.score,
+            serverResultBadge:
+              finishedResult?.type === 'post'
+                ? finishedResult.badge
+                : result.badge,
+            serverBadges:
+              postTestBadges.length > 0 ? postTestBadges : loadedBadges,
+            moduleId: Number(moduleId),
+            moduleTitle: postTestModuleTitle ?? loadedModuleTitle,
+          })
+        : null;
     const newCertificates =
       finishedResult?.type === 'post'
         ? finishedResult.certificates
         : undefined;
-    const hasNewAchievement = Boolean(
-      newBadge || newCertificates?.module || newCertificates?.milestone
+    const hasCelebration = Boolean(
+      (finishedResult?.type === 'post' && celebrationTier !== 'none') ||
+        (finishedResult?.type === 'post' && finishedResult.badge) ||
+        newCertificates?.module ||
+        newCertificates?.milestone
     );
 
     return (
       <ScreenContainer>
-        {hasNewAchievement ? (
+        {hasCelebration ? (
           <BadgeCelebrationModal
-            badge={newBadge}
+            badge={earnedBadge}
             certificates={newCertificates}
             onClose={() => setShowCompletionDialog(false)}
+            score={result.score}
+            tier={celebrationTier}
             visible={showCompletionDialog}
           />
         ) : null}
         <AppText variant="title" style={{ marginBottom: spacing.md }}>
           Hasil {result.type === 'pre' ? 'pre-test' : 'post-test'}
         </AppText>
-        {newBadge ? (
+        {earnedBadge ? (
           <View
-            accessibilityLabel={`Lencana baru diraih: ${newBadge.module.title}`}
+            accessibilityLabel={`Lencana baru diraih: ${earnedBadge.module.title}`}
             style={{
               alignItems: 'center',
               backgroundColor: colors.goldSoft,
-              borderColor: colors.gold,
+              borderColor:
+                celebrationTier === 'excellent'
+                  ? colors.goldBright
+                  : colors.gold,
               borderRadius: spacing.cardRadius + 4,
-              borderWidth: 1.5,
+              borderWidth: celebrationTier === 'excellent' ? 2 : 1.5,
               flexDirection: 'row',
               gap: spacing.md,
               marginBottom: spacing.md,
@@ -550,7 +636,10 @@ export default function TestScreen() {
               style={{
                 alignItems: 'center',
                 backgroundColor: colors.headerDark,
-                borderColor: colors.goldRing,
+                borderColor:
+                  celebrationTier === 'excellent'
+                    ? colors.goldBright
+                    : colors.goldRing,
                 borderRadius: 28,
                 borderWidth: 4,
                 height: 56,
@@ -559,20 +648,35 @@ export default function TestScreen() {
               }}
             >
               <SymbolView
-                name={{
-                  ios: 'rosette',
-                  android: 'workspace_premium',
-                  web: 'workspace_premium',
-                }}
+                name={
+                  celebrationTier === 'excellent'
+                    ? {
+                        ios: 'trophy.fill',
+                        android: 'emoji_events',
+                        web: 'emoji_events',
+                      }
+                    : {
+                        ios: 'rosette',
+                        android: 'workspace_premium',
+                        web: 'workspace_premium',
+                      }
+                }
                 size={24}
-                tintColor={colors.goldBadgeBg}
+                tintColor={
+                  celebrationTier === 'excellent'
+                    ? colors.goldBright
+                    : colors.goldBadgeBg
+                }
               />
             </View>
             <View style={{ flex: 1 }}>
               <View
                 style={{
                   alignSelf: 'flex-start',
-                  backgroundColor: colors.goldBadgeBg,
+                  backgroundColor:
+                    celebrationTier === 'excellent'
+                      ? colors.goldBright
+                      : colors.goldBadgeBg,
                   borderRadius: spacing.pillRadius,
                   marginBottom: spacing.xxs,
                   paddingHorizontal: spacing.sm,
@@ -590,7 +694,9 @@ export default function TestScreen() {
                     textTransform: 'uppercase',
                   }}
                 >
-                  Lencana baru diraih
+                  {celebrationTier === 'excellent'
+                    ? 'Excellent • Lencana baru diraih'
+                    : 'Lencana baru diraih'}
                 </AppText>
               </View>
               <AppText
@@ -602,7 +708,7 @@ export default function TestScreen() {
                   lineHeight: 24,
                 }}
               >
-                {newBadge.module.title}
+                {earnedBadge.module.title}
               </AppText>
               <AppText
                 variant="caption"
@@ -612,7 +718,9 @@ export default function TestScreen() {
                   lineHeight: 18,
                 }}
               >
-                Lencana penyelesaian modul ditambahkan ke koleksimu
+                {celebrationTier === 'excellent'
+                  ? 'Nilai istimewa! Lencana penyelesaian modul ditambahkan ke koleksimu'
+                  : 'Lencana penyelesaian modul ditambahkan ke koleksimu'}
               </AppText>
             </View>
           </View>
@@ -695,7 +803,9 @@ export default function TestScreen() {
               marginTop: spacing.md,
             }}
           >
-            {result.appreciation}
+            {result.type === 'post' && celebrationTier === 'none'
+              ? `Capai minimal skor ${POST_TEST_PASSING_SCORE}% untuk lulus passing grade dan meraih lencana modul.`
+              : result.appreciation}
           </AppText>
         </View>
         {(result.results ?? []).map((item) => (
@@ -736,8 +846,20 @@ export default function TestScreen() {
             }
           />
         ) : null}
-        {newBadge ? (
-          <Button title="Lihat riwayat" onPress={openHistory} />
+        {earnedBadge ? (
+          <>
+            <Button title="Lihat riwayat" onPress={openHistory} />
+            <Button
+              title="Ulangi post-test"
+              variant="secondary"
+              onPress={repeatPostTest}
+            />
+            <Button
+              title="Kembali ke modul"
+              variant="secondary"
+              onPress={leaveToModule}
+            />
+          </>
         ) : result.type === 'pre' ? (
           <>
             <AppText variant="heading" style={{ marginBottom: spacing.sm }}>
@@ -795,7 +917,7 @@ export default function TestScreen() {
             onPress={() => void refreshModuleAfterFinish()}
           />
         ) : null}
-        {!newBadge && result.type === 'pre' ? (
+        {!earnedBadge && result.type === 'pre' ? (
           <>
             <Button
               title="Lihat riwayat"
@@ -1022,8 +1144,52 @@ export default function TestScreen() {
       </ScreenContainer>
     );
   }
+  const testSymbol =
+    type === 'pre'
+      ? ({
+          ios: 'list.bullet.clipboard.fill',
+          android: 'assignment',
+          web: 'assignment',
+        } as const)
+      : ({
+          ios: 'checkmark.seal.fill',
+          android: 'fact_check',
+          web: 'fact_check',
+        } as const);
+
   return (
     <ScreenContainer centered>
+      <View
+        accessible={false}
+        style={{
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          backgroundColor: colors.primarySoft,
+          borderColor: colors.primaryBorder,
+          borderRadius: spacing.pillRadius,
+          borderWidth: spacing.hairline,
+          flexDirection: 'row',
+          gap: spacing.xs,
+          marginBottom: spacing.md,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs,
+        }}
+      >
+        <SymbolView name={testSymbol} size={18} tintColor={colors.primary} />
+        <AppText
+          variant="caption"
+          style={{
+            color: colors.primary,
+            fontFamily: 'PlusJakartaSans_700Bold',
+            fontSize: 13,
+            lineHeight: 18,
+          }}
+        >
+          {type === 'pre'
+            ? 'Pre-test · Evaluasi awal'
+            : 'Post-test · Evaluasi akhir'}
+        </AppText>
+      </View>
       <AppText variant="title" style={{ marginBottom: spacing.md }}>
         {info.title}
       </AppText>

@@ -218,13 +218,18 @@ export default function UnitScreen() {
     let active = true;
     void requestCompletion()
       .then((result) => {
-        if (active) setCompletion(result);
+        if (!active) return;
+        setCompletion(result);
+        setCompletionFeedback((current) =>
+          current && current.unitId === unitId && current.error ? null : current
+        );
       })
       .catch(() => {
         if (active && unitId) {
           setCompletionFeedback({
             unitId,
-            error: 'Belum bisa memuat unit berikutnya. Materi tetap bisa dibaca.',
+            error:
+              'Kerjakan kuis terlebih dahulu agar bisa mengakses unit berikutnya.',
             message: null,
           });
         }

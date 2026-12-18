@@ -90,6 +90,30 @@ function stepStatusMeta(
   };
 }
 
+function stepKindMeta(kind: TimelineStepItem['kind']): {
+  symbol: SymbolName;
+} | null {
+  if (kind === 'pre_test') {
+    return {
+      symbol: {
+        ios: 'list.bullet.clipboard.fill',
+        android: 'assignment',
+        web: 'assignment',
+      },
+    };
+  }
+  if (kind === 'post_test') {
+    return {
+      symbol: {
+        ios: 'checkmark.seal.fill',
+        android: 'fact_check',
+        web: 'fact_check',
+      },
+    };
+  }
+  return null;
+}
+
 function stepMetaLine(step: TimelineStepItem): string | null {
   const parts: string[] = [];
   if (step.kind === 'pre_test' || step.kind === 'post_test') {
@@ -130,6 +154,7 @@ export function ModuleTimelineStep({
 }) {
   const isHighlighted = !step.locked && (step.status === 'sedang' || highlighted);
   const meta = stepStatusMeta(step.status, isHighlighted);
+  const testMeta = stepKindMeta(step.kind);
   const infoLine = stepMetaLine(step);
   const canPress = !step.locked && !archived && Boolean(onPress);
   const isCompletedUnit =
@@ -183,15 +208,64 @@ export function ModuleTimelineStep({
           marginBottom: spacing.xs,
         }}
       >
-        <AppText
-          variant="caption"
-          style={{
-            color: mutedColor,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
-          }}
-        >
-          {stepLabelPrefix}
-        </AppText>
+        {testMeta ? (
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: isHighlighted
+                ? colors.glassFillLight
+                : step.locked
+                  ? colors.surface
+                  : colors.primarySoft,
+              borderColor: isHighlighted
+                ? colors.glassBorderLight
+                : step.locked
+                  ? colors.border
+                  : colors.primaryBorder,
+              borderRadius: spacing.pillRadius,
+              borderWidth: spacing.hairline,
+              flexDirection: 'row',
+              gap: spacing.xxs,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: spacing.xxs,
+            }}
+          >
+            <SymbolView
+              name={testMeta.symbol}
+              size={spacing.sm}
+              tintColor={
+                isHighlighted
+                  ? colors.goldBadgeBg
+                  : step.locked
+                    ? colors.textMuted
+                    : colors.primary
+              }
+            />
+            <AppText
+              variant="caption"
+              style={{
+                color: isHighlighted
+                  ? colors.surface
+                  : step.locked
+                    ? colors.textMuted
+                    : colors.primary,
+                fontFamily: 'PlusJakartaSans_700Bold',
+              }}
+            >
+              {stepLabelPrefix}
+            </AppText>
+          </View>
+        ) : (
+          <AppText
+            variant="caption"
+            style={{
+              color: mutedColor,
+              fontFamily: 'PlusJakartaSans_600SemiBold',
+            }}
+          >
+            {stepLabelPrefix}
+          </AppText>
+        )}
         <View
           style={{
             alignItems: 'center',
@@ -222,21 +296,83 @@ export function ModuleTimelineStep({
         </View>
       </View>
 
-      <AppText variant="bodyStrong" style={{ color: titleColor }}>
-        {step.title}
-      </AppText>
-
-      {infoLine ? (
-        <AppText
-          variant="caption"
+      {testMeta ? (
+        <View
           style={{
-            color: mutedColor,
-            marginTop: spacing.xxs,
+            alignItems: 'center',
+            flexDirection: 'row',
+            gap: spacing.sm,
           }}
         >
-          {infoLine}
-        </AppText>
-      ) : null}
+          <View
+            accessible={false}
+            style={{
+              alignItems: 'center',
+              backgroundColor: isHighlighted
+                ? colors.glassFillLight
+                : step.locked
+                  ? colors.surface
+                  : colors.primarySoft,
+              borderColor: isHighlighted
+                ? colors.glassBorderLight
+                : step.locked
+                  ? colors.border
+                  : colors.primaryBorder,
+              borderRadius: spacing.inputRadius,
+              borderWidth: spacing.hairline,
+              height: 40,
+              justifyContent: 'center',
+              width: 40,
+            }}
+          >
+            <SymbolView
+              name={testMeta.symbol}
+              size={20}
+              tintColor={
+                isHighlighted
+                  ? colors.goldBadgeBg
+                  : step.locked
+                    ? colors.textMuted
+                    : colors.primary
+              }
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyStrong" style={{ color: titleColor }}>
+              {step.title}
+            </AppText>
+            {infoLine ? (
+              <AppText
+                variant="caption"
+                style={{
+                  color: mutedColor,
+                  marginTop: spacing.xxs,
+                }}
+              >
+                {infoLine}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+      ) : (
+        <>
+          <AppText variant="bodyStrong" style={{ color: titleColor }}>
+            {step.title}
+          </AppText>
+
+          {infoLine ? (
+            <AppText
+              variant="caption"
+              style={{
+                color: mutedColor,
+                marginTop: spacing.xxs,
+              }}
+            >
+              {infoLine}
+            </AppText>
+          ) : null}
+        </>
+      )}
 
       {step.locked && step.lockReason ? (
         <AppText

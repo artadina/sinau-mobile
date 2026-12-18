@@ -725,7 +725,7 @@ Unit yang tidak ditemukan menghasilkan `404`. Error `422` dengan `code: "video_u
 }
 ```
 
-`next_unit` adalah unit aktif berikutnya menurut `sequence_order`, atau `null` bila tidak ada. Persentase memakai urutan langkah pre-test + unit aktif + post-test seperti `GET /api/modules`; kuis unit/rollback tidak mengurangi atau menambah langkah selesai. Error: `401`; `403` untuk role, consent, modul/unit tidak tersedia, atau `pretest_required`; `404` unit tidak ditemukan; `429`.
+`next_unit` adalah unit aktif berikutnya menurut `sequence_order`, atau `null` bila tidak ada. Unit hanya dapat ditandai selesai setelah attempt kuis unit terbaru mencapai passing grade 50; tanpa kuis atau dengan skor di bawah 50, respons `403 unit_quiz_not_passed` dan unit berikutnya tetap terkunci. Persentase memakai urutan langkah pre-test + unit aktif + post-test seperti `GET /api/modules`; kuis unit/rollback tidak mengurangi atau menambah langkah selesai. Error: `401`; `403` untuk role, consent, modul/unit tidak tersedia, pre-test belum selesai, atau kuis belum lulus; `404` unit tidak ditemukan; `429`.
 
 ### GET /api/home
 
@@ -775,12 +775,12 @@ Semua endpoint di bagian ini butuh token Learner dan consent. Tanpa consent, res
 | `GET` | `/api/modules/{module}/tests/{type}` | Informasi pembuka, status pengerjaan, dan status kunci untuk pre/post; `type=pre|post` | FR-L17, FR-L18, FR-L19; AC-19, AC-20, AC-27 |
 | `POST` | `/api/modules/{module}/tests/{type}/start` | Memulai atau melanjutkan satu pengerjaan milik Learner; pre hanya satu selesai, post dapat mulai ulang | FR-L22, FR-L23, AB-05; AC-21, AC-29 |
 | `PUT` | `/api/test-attempts/{attempt}/answers` | Autosave satu atau beberapa jawaban milik pengerjaan itu | FR-L22, AB-17; AC-21 |
-| `POST` | `/api/test-attempts/{attempt}/finish` | Menyelesaikan pengerjaan, menghitung skor di server dalam satu transaksi | FR-L20, FR-L22, NFR-09; AC-22, AC-28 |
-| `GET` | `/api/test-attempts/{attempt}/result` | Hasil setelah selesai; kunci dan pembahasan hanya untuk post-test | FR-L20, FR-L21; AC-28 |
+| `POST` | `/api/test-attempts/{attempt}/finish` | Menyelesaikan pengerjaan, menghitung skor di server dalam satu transaksi, dan mengembalikan koreksi setelah selesai | FR-L20, FR-L21, FR-L22, NFR-09; AC-22, AC-28, AC-77 |
+| `GET` | `/api/test-attempts/{attempt}/result` | Hasil setelah selesai dengan jawaban dan pembahasan untuk pre-test maupun post-test | FR-L20, FR-L21; AC-28, AC-77 |
 | `GET` | `/api/units/{unit}/quiz` | Memuat kuis 3–5 soal milik unit | FR-L28; AC-24, AC-25 |
 | `POST` | `/api/units/{unit}/quiz/submit` | Mengirim semua jawaban kuis sekali jalan dan menyimpan satu attempt latihan | FR-L29, FR-L30, AB-04; AC-25, AC-26 |
 
-`type` selain `pre` atau `post` ditolak `404`. Modul draft/tidak aktif menghasilkan `404`. Semua soal sebelum tes selesai atau kuis sebelum submit hanya memuat `id`, `question_text`, `question_format`, `options`, dan posisi soal. Field `correct_key`, `correct_keys`, dan `explanation` tidak boleh ada pada respons sebelum submit. Hasil pre-test tetap menyertakan skor tetapi tidak membocorkan kunci, pembahasan, atau status benar per soal. Pembahasan dan kunci hanya ada pada hasil post-test yang sudah selesai atau hasil submit kuis. Skor tes dan kuis dihitung dari jawaban yang diberikan; pilihan checkbox mendapat kredit parsial sesuai AB-17.
+`type` selain `pre` atau `post` ditolak `404`. Modul draft/tidak aktif menghasilkan `404`. Semua soal sebelum tes selesai atau kuis sebelum submit hanya memuat `id`, `question_text`, `question_format`, `options`, dan posisi soal. Field `correct_key`, `correct_keys`, dan `explanation` tidak boleh ada pada respons sebelum submit. Hasil pre-test dan post-test yang selesai memuat `learner_answers`, `correct_keys`, `is_correct`, `credit`, serta `explanation` per soal. Hasil submit kuis juga memuat kunci dan pembahasan. Skor tes dan kuis dihitung dari jawaban yang diberikan; pilihan checkbox mendapat kredit parsial sesuai AB-17.
 
 ### GET /api/modules/{module}/tests/{type}
 
@@ -926,7 +926,7 @@ Jawaban kosong boleh disimpan sebagai array kosong. `question_id` harus termasuk
 ### POST /api/test-attempts/{attempt}/finish
 
 **Auth:** Bearer token Learner + consent.
-**FR/AC:** FR-L20, FR-L21, FR-L36, NFR-09, AB-05; AC-22, AC-28, AC-63, AC-64.
+**FR/AC:** FR-L20, FR-L21, FR-L36, NFR-09, AB-05; AC-22, AC-28, AC-63, AC-64, AC-77.
 
 **Body request:** tidak ada. Klien harus mengonfirmasi soal kosong sebelum memanggil endpoint.
 
@@ -1083,7 +1083,7 @@ Skor = jumlah nilai jawaban benar dibagi jumlah soal diberikan × 100, dibulatka
 ### GET /api/test-attempts/{attempt}/result
 
 **Auth:** Bearer token Learner + consent.
-**FR/AC:** FR-L20, FR-L21; AB-05; AC-28.
+**FR/AC:** FR-L20, FR-L21; AB-05; AC-28, AC-77.
 
 **Respons sukses `200 OK`:** bentuk data sama dengan respons finish. Jika attempt belum selesai menghasilkan `403` dengan `code: "attempt_not_finished"` dan pesan `"Hasil tes baru tersedia setelah pengerjaan diselesaikan."`
 
@@ -1135,7 +1135,7 @@ Unit harus aktif dan modulnya published; pre-test modul harus sudah selesai sepe
 }
 ```
 
-Semua soal kuis harus dikirim. Format dan validasi sama dengan autosave tes; jawaban yang kosong dapat dikirim sebagai array kosong. Untuk kuis yang kurang memuaskan, respons tetap menyimpan attempt dan menawarkan rollback.
+Semua soal kuis harus dikirim. Format dan validasi sama dengan autosave tes; jawaban yang kosong dapat dikirim sebagai array kosong. Untuk kuis yang kurang memuaskan (skor di bawah passing grade 50), respons tetap menyimpan attempt dan menawarkan rollback. Nilai 50 atau lebih dinyatakan lulus; unit berikutnya baru dapat dibuka setelah attempt kuis terbaru unit saat ini mencapai minimal 50.
 
 **Respons sukses `200 OK`**
 
@@ -1158,6 +1158,8 @@ Semua soal kuis harus dikirim. Format dan validasi sama dengan autosave tes; jaw
       }
     ],
     "satisfactory": false,
+    "passed": false,
+    "passing_grade": 50,
     "return_to_material": true,
     "hint": "Lihat kembali materi unit, lalu ulangi kuis kapan saja."
   }

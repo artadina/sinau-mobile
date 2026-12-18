@@ -1,5 +1,9 @@
 import { parseCertificatePair } from '../src/utils/certificates';
 import {
+  getPostTestCelebrationTier,
+  resolvePostTestBadge,
+} from '../src/utils/postTestCelebration';
+import {
   decodeHtmlEntities,
   hasHtmlTags,
   htmlToPlainText,
@@ -971,6 +975,88 @@ assertEqual(
   formatModuleCreatorName('   '),
   null,
   'formatModuleCreatorName ignores blank creator names'
+);
+
+assertEqual(
+  unitDetailSource.includes(
+    'Kerjakan kuis terlebih dahulu agar bisa mengakses unit berikutnya.'
+  ) &&
+    !unitDetailSource.includes('Belum bisa memuat unit berikutnya.'),
+  true,
+  'Unit screen prompts learner to finish the quiz first to access the next unit'
+);
+
+assertEqual(
+  timelineStepSource.includes('stepKindMeta') &&
+    timelineStepSource.includes('list.bullet.clipboard.fill') &&
+    timelineStepSource.includes('checkmark.seal.fill') &&
+    testScreenSource.includes('Pre-test · Evaluasi awal') &&
+    testScreenSource.includes('Post-test · Evaluasi akhir'),
+  true,
+  'Pre-test and post-test steps and entry screens show distinct test icons'
+);
+
+assertEqual(
+  getPostTestCelebrationTier(49),
+  'none',
+  'Post-test below passing grade 50 returns none tier'
+);
+assertEqual(
+  getPostTestCelebrationTier(50),
+  'pass',
+  'Post-test at passing grade 50 returns pass tier'
+);
+assertEqual(
+  getPostTestCelebrationTier(79),
+  'pass',
+  'Post-test at 79 returns pass tier'
+);
+assertEqual(
+  getPostTestCelebrationTier(80),
+  'excellent',
+  'Post-test at 80 returns excellent tier'
+);
+assertEqual(
+  getPostTestCelebrationTier(100),
+  'excellent',
+  'Post-test at 100 returns excellent tier'
+);
+
+assertEqual(
+  resolvePostTestBadge({
+    type: 'post',
+    score: 40,
+    serverResultBadge: null,
+    serverBadges: [],
+    moduleId: 8,
+    moduleTitle: 'Supply Chain',
+  }),
+  null,
+  'Post-test below passing grade 50 does not award fallback badge'
+);
+
+const passBadge = resolvePostTestBadge({
+  type: 'post',
+  score: 50,
+  serverResultBadge: null,
+  serverBadges: [],
+  moduleId: 8,
+  moduleTitle: 'Supply Chain',
+});
+assertEqual(
+  passBadge?.module.title,
+  'Supply Chain',
+  'Post-test at passing grade 50 resolves module badge'
+);
+
+assertEqual(
+  badgeCelebrationSource.includes('EXCELLENT_CONFETTI_SPECS') &&
+    badgeCelebrationSource.includes('Luar Biasa! Excellent!') &&
+    badgeCelebrationSource.includes('Passed! Lulus Post-test') &&
+    testScreenSource.includes('getPostTestCelebrationTier') &&
+    testScreenSource.includes('resolvePostTestBadge'),
+  true,
+  'Post-test celebration modal differentiates pass (50+) and festive excellent (80+) tiers'
 );
 
 console.log('Client feature regression checks passed.');

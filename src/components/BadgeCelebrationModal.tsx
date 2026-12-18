@@ -9,6 +9,10 @@ import {
 import { SymbolView } from 'expo-symbols';
 import type { Badge } from '../api/history';
 import type { CertificatePair } from '../utils/certificates';
+import {
+  getPostTestCelebrationTier,
+  type PostTestCelebrationTier,
+} from '../utils/postTestCelebration';
 import { colors } from '../theme/colors';
 import { shadows } from '../theme/shadows';
 import { spacing } from '../theme/spacing';
@@ -36,22 +40,28 @@ const CONFETTI_COLORS = [
   colors.amberProgress,
 ] as const;
 
-const CONFETTI_SPECS: ConfettiSpec[] = Array.from({ length: 24 }, (_, index) => {
-  const isCircle = index % 4 === 0;
-  const width = isCircle ? 10 : 8 + (index % 3) * 3;
-  const height = isCircle ? 10 : 14 + (index % 4) * 4;
-  return {
-    id: index,
-    leftPercent: 4 + ((index * 19) % 92),
-    width,
-    height,
-    borderRadius: isCircle ? 5 : 3,
-    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
-    delay: (index % 6) * 220,
-    duration: 2400 + (index % 5) * 380,
-    drift: (index % 2 === 0 ? 1 : -1) * (16 + (index % 4) * 10),
-  };
-});
+function buildConfettiSpecs(count: number, festive: boolean): ConfettiSpec[] {
+  return Array.from({ length: count }, (_, index) => {
+    const isCircle = index % 4 === 0;
+    const sizeBoost = festive ? 3 : 0;
+    const width = (isCircle ? 10 : 8 + (index % 3) * 3) + sizeBoost;
+    const height = (isCircle ? 10 : 14 + (index % 4) * 4) + sizeBoost;
+    return {
+      id: index,
+      leftPercent: 3 + ((index * 17) % 94),
+      width,
+      height,
+      borderRadius: isCircle ? Math.round(width / 2) : 3,
+      color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+      delay: (index % (festive ? 8 : 6)) * (festive ? 150 : 220),
+      duration: (festive ? 1900 : 2400) + (index % 5) * 340,
+      drift: (index % 2 === 0 ? 1 : -1) * ((festive ? 22 : 16) + (index % 4) * 10),
+    };
+  });
+}
+
+const PASS_CONFETTI_SPECS = buildConfettiSpecs(24, false);
+const EXCELLENT_CONFETTI_SPECS = buildConfettiSpecs(44, true);
 
 function ConfettiPiece({
   spec,
@@ -125,44 +135,100 @@ export function BadgeCelebrationModal({
   visible,
   badge,
   certificates,
+  score,
+  tier,
   onClose,
 }: {
   visible: boolean;
   badge: Badge | null;
   certificates?: CertificatePair | null;
+  score?: number | null;
+  tier?: PostTestCelebrationTier;
   onClose: () => void;
 }) {
   const [popScale] = useState(() => new Animated.Value(0.84));
+  const [emblemPulse] = useState(() => new Animated.Value(1));
   const screenHeight = Dimensions.get('window').height;
   const hasCertificate = Boolean(
     certificates?.module || certificates?.milestone
   );
+  const resolvedTier: PostTestCelebrationTier =
+    tier ??
+    (typeof score === 'number' ? getPostTestCelebrationTier(score) : 'pass');
+  const isExcellent = resolvedTier === 'excellent';
+  const confettiSpecs = isExcellent
+    ? EXCELLENT_CONFETTI_SPECS
+    : PASS_CONFETTI_SPECS;
 
   useEffect(() => {
     if (!visible) {
       popScale.setValue(0.84);
+      emblemPulse.setValue(1);
       return;
     }
     Animated.spring(popScale, {
       toValue: 1,
-      friction: 6,
-      tension: 75,
+      friction: isExcellent ? 5 : 6,
+      tension: isExcellent ? 85 : 75,
       useNativeDriver: true,
     }).start();
-  }, [popScale, visible]);
 
-  const eyebrowLabel = badge ? 'LENCANA BARU DIRAIH' : 'PENCAPAIAN BARU';
-  const titleLabel = badge
+    if (!isExcellent) return undefined;
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(emblemPulse, {
+          toValue: 1.08,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(emblemPulse, {
+          toValue: 1,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulseLoop.start();
+    return () => {
+      pulseLoop.stop();
+    };
+  }, [emblemPulse, isExcellent, popScale, visible]);
+
+  const moduleTitle = badge
     ? badge.module.title
     : certificates?.milestone?.title?.trim() ||
       certificates?.module?.title?.trim() ||
       certificates?.module?.module_title?.trim() ||
       'Sertifikat Modul';
-  const description = badge
+
+  const eyebrowLabel = isExcellent
+    ? 'EXCELLENT • NILAI ISTIMEWA'
+    : badge
+      ? 'LULUS POST-TEST • BADGE DIRAIH'
+      : 'PENCAPAIAN BARU';
+
+  const headlineLabel = isExcellent
+    ? 'Luar Biasa! Excellent!'
+    : badge
+      ? 'Passed! Lulus Post-test'
+      : moduleTitle;
+
+  const description = isExcellent
     ? hasCertificate
-      ? 'Lencana dan sertifikat kelulusan modul berhasil ditambahkan ke pencapaianmu.'
-      : 'Lencana penyelesaian modul berhasil ditambahkan ke koleksimu.'
-    : 'Sertifikat penyelesaian modul berhasil diterbitkan untuk akunmu.';
+      ? 'Nilai kamu sangat memuaskan! Lencana dan sertifikat kelulusan modul berhasil diraih.'
+      : 'Nilai kamu sangat memuaskan! Lencana penyelesaian modul berhasil ditambahkan ke koleksimu.'
+    : badge
+      ? hasCertificate
+        ? 'Kamu berhasil mencapai passing grade! Lencana dan sertifikat kelulusan modul ditambahkan ke pencapaianmu.'
+        : 'Kamu berhasil mencapai passing grade dan meraih lencana penyelesaian modul.'
+      : 'Sertifikat penyelesaian modul berhasil diterbitkan untuk akunmu.';
+
+  const formattedScore =
+    typeof score === 'number' && Number.isFinite(score)
+      ? `${Math.round(score)}%`
+      : null;
 
   return (
     <Modal
@@ -192,7 +258,7 @@ export function BadgeCelebrationModal({
             top: 0,
           }}
         >
-          {CONFETTI_SPECS.map((spec) => (
+          {confettiSpecs.map((spec) => (
             <ConfettiPiece
               key={spec.id}
               active={visible}
@@ -206,145 +272,334 @@ export function BadgeCelebrationModal({
           style={{
             alignItems: 'center',
             backgroundColor: colors.surface,
-            borderColor: colors.goldBorder,
+            borderColor: isExcellent ? colors.goldBright : colors.goldBorder,
             borderRadius: spacing.sheetRadius,
-            borderWidth: 2,
-            maxWidth: 360,
-            padding: spacing.xl,
+            borderWidth: isExcellent ? 2.5 : 2,
+            maxWidth: 368,
+            overflow: 'hidden',
             transform: [{ scale: popScale }],
             width: '100%',
             ...shadows.floatingBar,
           }}
         >
-          <View
-            accessible={false}
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: spacing.md,
-              position: 'relative',
-            }}
-          >
+          {isExcellent ? (
             <View
               style={{
                 alignItems: 'center',
-                backgroundColor: colors.goldSoft,
-                borderRadius: 58,
-                height: 116,
+                backgroundColor: colors.headerDark,
+                backgroundImage: colors.headerGradient,
+                flexDirection: 'row',
+                gap: spacing.xs,
                 justifyContent: 'center',
-                width: 116,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                width: '100%',
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'sparkles',
+                  android: 'auto_awesome',
+                  web: 'auto_awesome',
+                }}
+                size={16}
+                tintColor={colors.goldBright}
+              />
+              <AppText
+                variant="caption"
+                style={{
+                  color: colors.goldBright,
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 12,
+                  letterSpacing: 0.9,
+                  lineHeight: 16,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {eyebrowLabel}
+              </AppText>
+              <SymbolView
+                name={{
+                  ios: 'sparkles',
+                  android: 'auto_awesome',
+                  web: 'auto_awesome',
+                }}
+                size={16}
+                tintColor={colors.goldBright}
+              />
+            </View>
+          ) : null}
+
+          <View
+            style={{
+              alignItems: 'center',
+              padding: spacing.xl,
+              paddingTop: isExcellent ? spacing.lg : spacing.xl,
+              width: '100%',
+            }}
+          >
+            <Animated.View
+              accessible={false}
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: spacing.md,
+                position: 'relative',
+                transform: [{ scale: emblemPulse }],
               }}
             >
               <View
                 style={{
                   alignItems: 'center',
-                  backgroundColor: colors.headerDark,
-                  borderColor: colors.goldRing,
-                  borderRadius: 44,
-                  borderWidth: 6,
-                  height: 88,
+                  backgroundColor: isExcellent
+                    ? colors.primarySoft
+                    : colors.goldSoft,
+                  borderColor: isExcellent ? colors.goldBorder : undefined,
+                  borderRadius: isExcellent ? 66 : 58,
+                  borderWidth: isExcellent ? 2 : 0,
+                  height: isExcellent ? 132 : 116,
                   justifyContent: 'center',
-                  width: 88,
+                  width: isExcellent ? 132 : 116,
+                }}
+              >
+                <View
+                  style={{
+                    alignItems: 'center',
+                    backgroundColor: colors.goldSoft,
+                    borderRadius: 52,
+                    height: isExcellent ? 108 : 116,
+                    justifyContent: 'center',
+                    width: isExcellent ? 108 : 116,
+                  }}
+                >
+                  <View
+                    style={{
+                      alignItems: 'center',
+                      backgroundColor: colors.headerDark,
+                      borderColor: isExcellent
+                        ? colors.goldBright
+                        : colors.goldRing,
+                      borderRadius: 44,
+                      borderWidth: 6,
+                      height: 88,
+                      justifyContent: 'center',
+                      width: 88,
+                    }}
+                  >
+                    <SymbolView
+                      name={
+                        isExcellent
+                          ? {
+                              ios: 'trophy.fill',
+                              android: 'emoji_events',
+                              web: 'emoji_events',
+                            }
+                          : badge
+                            ? {
+                                ios: 'rosette',
+                                android: 'workspace_premium',
+                                web: 'workspace_premium',
+                              }
+                            : {
+                                ios: 'doc.text.fill',
+                                android: 'verified',
+                                web: 'verified',
+                              }
+                      }
+                      size={38}
+                      tintColor={
+                        isExcellent ? colors.goldBright : colors.goldBadgeBg
+                      }
+                    />
+                  </View>
+                </View>
+              </View>
+              {isExcellent ? (
+                <>
+                  <View
+                    style={{
+                      left: 2,
+                      position: 'absolute',
+                      top: 6,
+                    }}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'star.fill',
+                        android: 'star',
+                        web: 'star',
+                      }}
+                      size={18}
+                      tintColor={colors.goldBright}
+                    />
+                  </View>
+                  <View
+                    style={{
+                      bottom: 10,
+                      position: 'absolute',
+                      right: 0,
+                    }}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'star.fill',
+                        android: 'star',
+                        web: 'star',
+                      }}
+                      size={16}
+                      tintColor={colors.roseBadge}
+                    />
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View
+                    style={{
+                      backgroundColor: colors.goldBright,
+                      borderRadius: 5,
+                      height: 10,
+                      left: 6,
+                      position: 'absolute',
+                      top: 10,
+                      width: 10,
+                    }}
+                  />
+                  <View
+                    style={{
+                      backgroundColor: colors.roseBadge,
+                      borderRadius: 4,
+                      bottom: 12,
+                      height: 8,
+                      position: 'absolute',
+                      right: 4,
+                      width: 8,
+                    }}
+                  />
+                </>
+              )}
+            </Animated.View>
+
+            {!isExcellent ? (
+              <View
+                style={{
+                  backgroundColor: colors.goldBadgeBg,
+                  borderRadius: spacing.pillRadius,
+                  marginBottom: spacing.sm,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: 5,
+                }}
+              >
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: colors.headerDark,
+                    fontFamily: 'PlusJakartaSans_700Bold',
+                    fontSize: 12,
+                    letterSpacing: 0.7,
+                    lineHeight: 16,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {eyebrowLabel}
+                </AppText>
+              </View>
+            ) : null}
+
+            <AppText
+              variant="heading"
+              style={{
+                color: colors.headerDark,
+                fontFamily: 'PlusJakartaSans_700Bold',
+                fontSize: isExcellent ? 24 : 22,
+                lineHeight: isExcellent ? 30 : 28,
+                marginBottom: spacing.xxs,
+                textAlign: 'center',
+              }}
+            >
+              {headlineLabel}
+            </AppText>
+
+            {badge || isExcellent ? (
+              <AppText
+                variant="bodyStrong"
+                style={{
+                  color: colors.primary,
+                  marginBottom: spacing.xs,
+                  textAlign: 'center',
+                }}
+              >
+                Lencana: {moduleTitle}
+              </AppText>
+            ) : null}
+
+            {formattedScore ? (
+              <View
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: isExcellent
+                    ? colors.goldSoft
+                    : colors.successSoft,
+                  borderColor: isExcellent
+                    ? colors.gold
+                    : colors.successBorder,
+                  borderRadius: spacing.pillRadius,
+                  borderWidth: spacing.hairline,
+                  flexDirection: 'row',
+                  gap: spacing.xxs,
+                  marginBottom: spacing.sm,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.xxs,
                 }}
               >
                 <SymbolView
                   name={
-                    badge
+                    isExcellent
                       ? {
-                          ios: 'rosette',
-                          android: 'workspace_premium',
-                          web: 'workspace_premium',
+                          ios: 'star.circle.fill',
+                          android: 'stars',
+                          web: 'stars',
                         }
                       : {
-                          ios: 'doc.text.fill',
-                          android: 'verified',
-                          web: 'verified',
+                          ios: 'checkmark.circle.fill',
+                          android: 'check_circle',
+                          web: 'check_circle',
                         }
                   }
-                  size={38}
-                  tintColor={colors.goldBadgeBg}
+                  size={15}
+                  tintColor={isExcellent ? colors.headerDark : colors.success}
                 />
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: isExcellent ? colors.headerDark : colors.success,
+                    fontFamily: 'PlusJakartaSans_700Bold',
+                    fontSize: 13,
+                    lineHeight: 18,
+                  }}
+                >
+                  Skor Post-test: {formattedScore}
+                </AppText>
               </View>
-            </View>
-            <View
-              style={{
-                backgroundColor: colors.goldBright,
-                borderRadius: 5,
-                height: 10,
-                left: 6,
-                position: 'absolute',
-                top: 10,
-                width: 10,
-              }}
-            />
-            <View
-              style={{
-                backgroundColor: colors.roseBadge,
-                borderRadius: 4,
-                bottom: 12,
-                height: 8,
-                position: 'absolute',
-                right: 4,
-                width: 8,
-              }}
-            />
-          </View>
+            ) : null}
 
-          <View
-            style={{
-              backgroundColor: colors.goldBadgeBg,
-              borderRadius: spacing.pillRadius,
-              marginBottom: spacing.sm,
-              paddingHorizontal: spacing.md,
-              paddingVertical: 5,
-            }}
-          >
             <AppText
-              variant="caption"
+              variant="body"
               style={{
-                color: colors.headerDark,
-                fontFamily: 'PlusJakartaSans_700Bold',
-                fontSize: 12,
-                letterSpacing: 0.7,
-                lineHeight: 16,
-                textTransform: 'uppercase',
+                color: colors.textMuted,
+                marginBottom: spacing.lg,
+                textAlign: 'center',
               }}
             >
-              {eyebrowLabel}
+              {description}
             </AppText>
-          </View>
 
-          <AppText
-            variant="heading"
-            style={{
-              color: colors.headerDark,
-              fontFamily: 'PlusJakartaSans_700Bold',
-              fontSize: 22,
-              lineHeight: 28,
-              marginBottom: spacing.xs,
-              textAlign: 'center',
-            }}
-          >
-            {titleLabel}
-          </AppText>
-
-          <AppText
-            variant="body"
-            style={{
-              color: colors.textMuted,
-              marginBottom: spacing.lg,
-              textAlign: 'center',
-            }}
-          >
-            {description}
-          </AppText>
-
-          <View style={{ width: '100%' }}>
-            <Button
-              title="Lihat hasil"
-              onPress={onClose}
-              style={{ marginBottom: 0 }}
-            />
+            <View style={{ width: '100%' }}>
+              <Button
+                title="Lihat hasil"
+                onPress={onClose}
+                style={{ marginBottom: 0 }}
+              />
+            </View>
           </View>
         </Animated.View>
       </View>
